@@ -124,6 +124,7 @@ jobs:
 
   # Android build
   build-android:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
