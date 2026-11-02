@@ -226,7 +226,7 @@ jobs:
 
   # Create GitHub Release
   create-release:
-    needs: [build-mac, build-linux, build-win, build-android]
+    needs: [build-mac, build-linux, build-win]
     runs-on: ubuntu-latest
     permissions:
       contents: write
