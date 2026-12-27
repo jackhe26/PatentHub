@@ -11,8 +11,9 @@ import {
   IconPhotoPlus,
   IconRobot,
   IconSettingsFilled,
+  IconSparkles,
 } from '@tabler/icons-react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useLocation } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +22,7 @@ import Divider from './components/common/Divider'
 import { ScalableIcon } from './components/common/ScalableIcon'
 import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
+import DeepseekChatbotSessionList from './components/session/DeepseekChatbotSessionList'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
 import useNeedRoomForMacWinControls from './hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen, useSidebarWidth } from './hooks/useScreenChange'
@@ -39,6 +41,8 @@ export default function Sidebar() {
   const versionHook = useVersion()
   const language = useLanguage()
   const navigate = useNavigate()
+  const location = useLocation()
+  const isDeepSeekChatbotActive = location.pathname.startsWith('/deepseek-chatbot')
   const showSidebar = useUIStore((s) => s.showSidebar)
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
   const setSidebarWidth = useUIStore((s) => s.setSidebarWidth)
@@ -55,6 +59,7 @@ export default function Sidebar() {
 
   const { needRoomForMacWindowControls } = useNeedRoomForMacWinControls()
 
+  // 「新对话」始终是主应用的对话页（/）；DeepSeek 页面下新建 DeepSeek 会话请用对话列表头部「+」
   const handleCreateNewSession = useCallback(() => {
     navigate({ to: `/` })
 
@@ -79,7 +84,7 @@ export default function Sidebar() {
       name: 'New PDF Translation',
       messages: [],
     })
-    
+
     // 导航到 PDF 翻译页面，传递 sessionId
     navigate({ to: '/pdf-translate', search: { sessionId: newSession.id } })
     if (isSmallScreen) {
@@ -87,6 +92,15 @@ export default function Sidebar() {
     }
     trackingEvent('open_pdf_translate', { event_category: 'user' })
   }, [isSmallScreen, setShowSidebar, navigate])
+
+  // DeepSeek Chatbot 独立模块：主窗口内嵌入页面（/deepseek-chatbot）
+  const handleOpenDeepSeekChatbot = useCallback(() => {
+    navigate({ to: '/deepseek-chatbot' })
+    if (isSmallScreen) {
+      setShowSidebar(false)
+    }
+    trackingEvent('open_deepseek_chatbot', { event_category: 'user' })
+  }, [isSmallScreen, navigate, setShowSidebar])
 
   const handleResizeStart = useCallback(
     (e: React.MouseEvent) => {
@@ -179,11 +193,25 @@ export default function Sidebar() {
           </Tooltip>
         </Flex>
 
-        <SessionList sessionListViewportRef={sessionListViewportRef} />
+        {isDeepSeekChatbotActive ? (
+          <DeepseekChatbotSessionList />
+        ) : (
+          <SessionList sessionListViewportRef={sessionListViewportRef} />
+        )}
 
         <Stack gap={0} px="xs" pb="xs">
           <Divider />
           <Stack gap="xs" pt="xs" mb="xs">
+            {featureFlags.deepseekChatbot && (
+              <Button
+                variant={isDeepSeekChatbotActive ? 'filled' : 'light'}
+                fullWidth
+                onClick={handleOpenDeepSeekChatbot}
+              >
+                <ScalableIcon icon={IconSparkles} className="mr-2" />
+                {t('DeepSeek Chatbot')}
+              </Button>
+            )}
             <Button variant="light" fullWidth onClick={handleCreateNewSession}>
               <ScalableIcon icon={IconCirclePlus} className="mr-2" />
               {t('New Chat')}

@@ -1,0 +1,98 @@
+# ⏸ 已暂停（2026-12-26）：Windows 7 专用包不再随主分支更新，请勿默认使用本配置。
+#    - 当前工作版本：Electron 26 → Windows 11 / macOS / Linux（配置见 electron-builder.yml）
+#    - 恢复方式：ALLOW_WIN7_BUILD=1 pnpm run package:win7（构建后请 pnpm install 装回 Electron 26）
+#    - 说明文档：docs/开发基线-工作版本.md
+#
+# Windows 7 SP1 (x64) 专用打包配置
+#
+# 与标准配置（electron-builder.yml）的差异：
+#   1. 运行时用 Electron 22.3.27（Chromium 108，最后一个支持 Win7 的版本）
+#   2. 产物输出到 release/build-win7，文件名带 -Win7 后缀，不会覆盖标准包
+#   3. 附带 api-ms-win-core-synch-l1-2-0.dll 拼接层（Win7 没有这个 API set，
+#      @napi-rs/canvas 等原生模块依赖它）
+#   4. Win7 包不含 libsql（知识库/技能在此包内自动降级）
+#
+# 用法：pnpm run package:win7
+productName: PatentHub
+appId: patent.hub
+asar: true
+asarUnpack:
+  - "**/*.{node,dll}"
+  - "**/node_modules/libsql/**"
+  - "**/node_modules/@napi-rs/canvas*/**"
+  - "**/node_modules/pdf-parse/**"
+  - "**/node_modules/pdfjs-dist/**"
+  - "**/node_modules/officeparser/**"
+  - "**/node_modules/cfb/**"
+  - "**/node_modules/codepage/**"
+  - "**/node_modules/adm-zip/**"
+files:
+  - "dist"
+  - "node_modules"
+  - "package.json"
+
+afterPack: .erb/scripts/patch-libsql.cjs
+
+# Win7 需要的 API 拼接层（放在 exe 同目录，由加载器按普通 DLL 搜索到）
+extraFiles:
+  - from: tools/win7-shim
+    to: "."
+    filter:
+      - "api-ms-win-core-synch-l1-2-0.dll"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  publisherName: 专利审查四川中心
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  include: assets/installer.nsh
+  artifactName: ${productName}-${version}-Setup-Win7.${ext}
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  license: LICENSE
+
+portable:
+  artifactName: ${productName}-${version}-Portable-Win7.${ext}
+
+directories:
+  app: release/app
+  buildResources: assets
+  output: release/build-win7
+
+extraResources:
+  - from: resources/pdfjs3
+    to: pdfjs3
+    filter:
+      - "**/*"
+  - from: resources/babeldoc
+    to: resources/babeldoc
+    filter:
+      - "**/*"
+  - from: resources/myocr
+    to: resources/myocr
+    filter:
+      - "**/*"
+      - "!.venv/**"
+      - "!__pycache__/**"
+      - "!*.pyc"
+  - from: assets
+    to: assets
+    filter:
+      - "**/*"
+  - from: scripts/ppt2pptx.py
+    to: scripts/ppt2pptx.py
+  - from: src/main/ppt-parser.js
+    to: parsers/ppt-parser.js
+
+publish: null

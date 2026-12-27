@@ -166,12 +166,27 @@ export function getUnsupportedFileType(fileName: string): string | null {
 }
 
 /**
+ * 图片格式（「选择文件」入口放开图片时使用）
+ *
+ * 注意：这些格式在 InputBox.insertFiles 里走的是 `file.type.startsWith('image/')` 的图片分支，
+ * 由 picUtils.getImageBase64AndResize 经 canvas 统一转成 PNG 后再发送给模型，
+ * 因此这里只列浏览器能解码的栅格格式；.heic/.psd 等仍留在 unsupportedPatterns.image 里给友好提示。
+ */
+export const imageExts = ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif']
+
+/**
  * Get the file upload accept attribute value
  * Used for input[type="file"] and dropzone accept configuration
+ * @param options.includeImages 是否同时允许选择图片（「选择文件」入口放开图片格式）
  */
-export function getFileAcceptString(): string {
-  // Merge all supported extensions, plus .numbers
+export function getFileAcceptString(options: { includeImages?: boolean } = {}): string {
+  // Merge all supported extensions, plus .numbers (and image extensions when requested)
   const exts = [...allSupportedExts, '.numbers']
+  if (options.includeImages) {
+    for (const ext of imageExts) {
+      if (!exts.includes(ext)) exts.push(ext)
+    }
+  }
   return exts.join(',')
 }
 
@@ -181,8 +196,8 @@ export function getFileAcceptString(): string {
  */
 export function getFileAcceptConfig(): Record<string, string[]> {
   const config: Record<string, string[]> = {
-    // Image files
-    'image/*': ['.jpg', '.jpeg', '.png'],
+    // Image files（与「选择文件」入口保持一致，见 imageExts）
+    'image/*': [...imageExts],
     // Text files
     'text/plain': ['.txt', '.log', '.nfo', '.ini', '.conf', '.config', '.env'],
     'text/markdown': ['.md', '.mdx'],
@@ -280,7 +295,7 @@ export function getFileAcceptConfig(): Record<string, string[]> {
   // 自动补齐：让拖拽(accept) 与点击上传(getFileAcceptString) 支持完全一致的格式
   const existing = new Set<string>()
   for (const exts of Object.values(config)) for (const e of exts) existing.add(e)
-  const allExts = [...allSupportedExts, '.numbers']
+  const allExts = [...allSupportedExts, '.numbers', ...imageExts]
   const missing = allExts.filter((e) => !existing.has(e))
   if (missing.length > 0) {
     config['application/octet-stream'] = [...(config['application/octet-stream'] || []), ...missing]

@@ -11,9 +11,20 @@ let POOL = [
   'https://api.chatboxapp.xyz',
 ]
 
+/**
+ * 同样要求 CHATBOX-* 平台头的 Chatbox 服务域名，但它们不是 API origin：
+ * 不能放进 POOL（否则 testApiOrigins 会拿它们去探测 /api/api_origins 并把 API_ORIGIN 切过去）。
+ * 例：免费网页抓取代理 https://cors-proxy.chatboxai.app/api/fetch-webpage 缺少这些头会返回 400 invalid proxy headers
+ */
+const CHATBOX_SUPPORT_HOSTS = ['https://cors-proxy.chatboxai.app']
+
 export function isChatboxAPI(input: RequestInfo | URL) {
   const url = typeof input === 'string' ? input : (input as Request).url ?? input.toString()
-  return POOL.some((o) => url.startsWith(o)) || url.startsWith(API_ORIGIN)
+  return (
+    POOL.some((o) => url.startsWith(o)) ||
+    url.startsWith(API_ORIGIN) ||
+    CHATBOX_SUPPORT_HOSTS.some((o) => url.startsWith(o))
+  )
 }
 
 export function getChatboxAPIOrigin() {

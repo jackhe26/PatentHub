@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Client } from '@libsql/client'
-import { LibSQLVector } from '@mastra/libsql'
+import type { LibSQLVector as LibSQLVectorInstance } from '@mastra/libsql'
 import { app } from 'electron'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
@@ -23,7 +23,7 @@ if (typeof global.crypto === 'undefined' || !('subtle' in global.crypto)) {
 }
 
 let db: Client
-let vectorStore: LibSQLVector
+let vectorStore: LibSQLVectorInstance
 
 async function initDB(db: Client) {
   try {
@@ -113,6 +113,10 @@ async function initDB(db: Client) {
 
 export async function initializeDatabase() {
   try {
+    // 延迟加载：@mastra/libsql -> @libsql/client -> libsql/index.node 静态依赖
+    // api-ms-win-core-synch-l1-2-0.dll（仅 Windows 8+ 存在）。顶层 import 会让
+    // Windows 7 上主进程启动即崩，因此这里在真正需要知识库时才加载。
+    const { LibSQLVector } = require('@mastra/libsql') as typeof import('@mastra/libsql')
     vectorStore = new LibSQLVector({
       connectionUrl: `file:${dbPath}`,
     })
@@ -149,7 +153,7 @@ export function getDatabase(): Client {
   return db
 }
 
-export function getVectorStore(): LibSQLVector {
+export function getVectorStore(): LibSQLVectorInstance {
   if (!vectorStore) {
     const error = new Error('Vector store not initialized')
     log.error('[DB] Vector store not initialized')

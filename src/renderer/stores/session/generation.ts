@@ -1,6 +1,12 @@
 import * as Sentry from '@sentry/react'
 import { getModel } from '@shared/models'
 import { AIProviderNoImplementedPaintError, ApiError, BaseError, NetworkError, OCRError } from '@shared/models/errors'
+import {
+  deleteKimiFile,
+  getKimiFileContent,
+  isKimiFileExtractSupported,
+  uploadKimiFile,
+} from '@shared/models/kimi-files'
 import type { OnResultChangeWithCancel } from '@shared/models/types'
 import {
   type CompactionPoint,
@@ -14,8 +20,10 @@ import {
   type Settings,
 } from '@shared/types'
 import { cloneMessage, getMessageText, mergeMessages } from '@shared/utils/message'
+import { canModelConsumeProviderFileId } from '@shared/utils/provider-file-capability'
 import { identity, pickBy } from 'lodash'
 import { createModelDependencies } from '@/adapters'
+import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
 import { buildContextForAI } from '@/packages/context-management'
 import {
@@ -366,6 +374,69 @@ export async function regenerateInNewFork(
   return runGenerateMore(sessionId, forkMessage.id)
 }
 
+const generationLog = getLogger('session-generation')
+
+/**
+ * T21 发送时兜底：附件没有可用的文本（典型场景：附件由 DeepSeek 平台解析，只有 providerFileId，
+ * 但当前模型是 Kimi 等不能消费 file_id 的模型；或历史遗留的 0 B 附件）时，
+ * 用 Kimi 平台解析（含扫描件 OCR）/ 本地解析按文件路径重新抽取文本并缓存，避免模型收到「空附件」。
+ */
+async function recoverAttachmentTexts(
+  settings: SessionSettings,
+  messages: Message[],
+  blobContents: Map<string, string>
+): Promise<void> {
+  const canConsumeFileId = canModelConsumeProviderFileId(settings.provider, settings.modelId)
+  const kimiApiKey = settingsStore.getState().providers?.['moonshot']?.apiKey?.trim() || ''
+  for (const msg of messages) {
+    for (const file of msg.files ?? []) {
+      if (!file.storageKey || !file.url) continue
+      if ((blobContents.get(file.storageKey) ?? '').trim()) continue
+      // deepseek-flash 直接发 document 块，不需要文本
+      if (file.providerFileId && canConsumeFileId) continue
+
+      let text = ''
+      // ① Kimi 平台抽取（扫描件也能 OCR）
+      if (kimiApiKey && isKimiFileExtractSupported(file.name, file.fileType || '')) {
+        try {
+          const base64 = await platform.readLocalFileBase64?.(file.url)
+          if (base64) {
+            const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+            const upload = new File([bytes], file.name, { type: file.fileType || '' })
+            const uploaded = await uploadKimiFile({ apiKey: kimiApiKey, file: upload, filename: file.name })
+            if (uploaded?.id) {
+              try {
+                text = await getKimiFileContent({ apiKey: kimiApiKey, fileId: uploaded.id })
+              } finally {
+                deleteKimiFile({ apiKey: kimiApiKey, fileId: uploaded.id }).catch(() => {})
+              }
+            }
+          }
+        } catch (error) {
+          generationLog.info('[attachment-recover] Kimi 重新解析失败，尝试本地解析:', error)
+        }
+      }
+      // ② 本地解析（按路径）
+      if (!text.trim()) {
+        try {
+          const local = await platform.parseLocalFileByPath?.(file.url)
+          if (local?.isSupported && local.text?.trim()) {
+            text = local.text
+          }
+        } catch (error) {
+          generationLog.info('[attachment-recover] 本地重新解析失败:', error)
+        }
+      }
+      if (text.trim()) {
+        blobContents.set(file.storageKey, text)
+        await storage.setBlob(file.storageKey, text).catch(() => {})
+        await storage.setItem(`${file.storageKey}_meta`, { parserUsed: 'text-recovered' }).catch(() => {})
+        generationLog.info('[attachment-recover] 已重新抽取附件文本:', file.name, 'chars=', text.length)
+      }
+    }
+  }
+}
+
 /**
  * Build message context for prompt
  * Process message list, including:
@@ -442,6 +513,13 @@ export async function genMessageContext(
     const contents = await Promise.all(keys.map((key) => storageGetBlob(key)))
     keys.forEach((key, index) => {
       blobContents.set(key, contents[index])
+    })
+  }
+
+  // T21: 发送时兜底——附件没有文本（只剩 providerFileId / 历史 0 B 附件）时按文件路径重新抽取并缓存
+  if (!storageAdapter) {
+    await recoverAttachmentTexts(settings, contextMessages, blobContents).catch((error) => {
+      generationLog.info('[attachment-recover] skipped:', error)
     })
   }
 

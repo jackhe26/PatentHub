@@ -89,6 +89,13 @@ export function mergeMessages(a: Message, b: Message): Message {
   const ret = cloneMessage(a)
   // Merge contentParts
   ret.contentParts = [...(ret.contentParts || []), ...(b.contentParts || [])]
+  // T10 修复：合并附件与链接（保留 providerFileId 等字段）
+  if (b.files?.length) {
+    ret.files = [...(ret.files || []), ...b.files]
+  }
+  if (b.links?.length) {
+    ret.links = [...(ret.links || []), ...b.links]
+  }
 
   return ret
 }

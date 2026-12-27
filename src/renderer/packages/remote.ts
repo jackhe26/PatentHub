@@ -416,8 +416,10 @@ export async function parseUserLinkPro(params: { licenseKey: string; url: string
 
 export async function parseUserLinkFree(params: { url: string }) {
   type Response = {
-    title: string
-    text: string
+    title?: string
+    text?: string
+    error?: string
+    message?: string
   }
   const afetch = await getAfetch()
   const res = await afetch(`https://cors-proxy.chatboxai.app/api/fetch-webpage`, {
@@ -427,8 +429,14 @@ export async function parseUserLinkFree(params: { url: string }) {
     },
     body: JSON.stringify(params),
   })
-  const json: Response = await res.json()
-  return json
+  const json = (await res.json().catch(() => null)) as Response | null
+  if (!json || typeof json.text !== 'string' || !json.text.trim()) {
+    throw new Error(json?.error || json?.message || 'fetch-webpage: 无返回正文')
+  }
+  return {
+    title: typeof json.title === 'string' ? json.title : '',
+    text: json.text,
+  }
 }
 
 export async function webBrowsing(params: { licenseKey: string; query: string }) {

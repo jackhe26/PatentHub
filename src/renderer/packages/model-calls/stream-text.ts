@@ -35,7 +35,20 @@ import {
 } from './tools'
 import fileToolSet from './toolsets/file'
 import { getToolSet } from './toolsets/knowledge-base'
-import websearchToolSet, { parseLinkTool, webSearchTool } from './toolsets/web-search'
+import websearchToolSet, {
+  parseLinkTool,
+  createWebSearchTool,
+  createImageSearchTool,
+  imageSearchToolDescription,
+} from './toolsets/web-search'
+import { canUseImageSearchTool } from '@/packages/web-search/image-search-config'
+
+/** 模型/接口拒绝图片输入（ChatboxAIAPIError: model_not_support_image / model_not_support_image_2） */
+function isModelImageRejectedError(error: unknown): boolean {
+  if (!(error instanceof ChatboxAIAPIError)) return false
+  const name = error.detail?.name
+  return name === 'model_not_support_image' || name === 'model_not_support_image_2'
+}
 
 /**
  * 处理搜索结果并返回模型响应的通用函数
@@ -173,6 +186,10 @@ export async function streamText(
   }
   if (webBrowsing && !webNotSupported) {
     toolSetInstructions += websearchToolSet.description
+    // T25: 图片搜索工具（有 DeepSeek Key 且设置未关闭时注册）
+    if (canUseImageSearchTool()) {
+      toolSetInstructions += imageSearchToolDescription
+    }
   }
 
   params.messages = injectModelSystemPrompt(
@@ -297,7 +314,11 @@ export async function streamText(
       ...mcpController.getAvailableTools(),
     }
     if (webBrowsing) {
-      tools.web_search = webSearchTool
+      tools.web_search = createWebSearchTool(sessionId)
+      // T25: 图片搜索工具（DeepSeek Search API；有 Key 且设置允许时注册）
+      if (canUseImageSearchTool()) {
+        tools.image_search = createImageSearchTool(sessionId)
+      }
       if (settingActions.isPro()) {
         tools.parse_link = parseLinkTool
       }
@@ -318,14 +339,43 @@ export async function streamText(
 
     console.debug('tools', tools)
 
-    result = await model.chat(coreMessages, {
+    const chatOptions = {
       sessionId,
       signal: controller.signal,
       onResultChange,
       onStatusChange: params.onStatusChange,
       providerOptions: params.providerOptions,
       tools,
-    })
+      // T10/T12: DeepSeek 服务端能力（文件块 / 服务端联网搜索 / 阅读链接）需要原始消息与联网开关
+      rawMessages: messages,
+      serverSearch: !!webBrowsing,
+    }
+
+    // 通用兜底（覆盖所有供应商）：模型配置勾了 vision，但实际接口不收图片（或适配器把图片丢弃）时，
+    // 若配置了 OCR 模型 / Chatbox AI License → 自动 OCR 成文本后重试一次；否则保留原错误提示用户。
+    const messagesHaveImages = messages.some((m) => (m.contentParts ?? []).some((c) => c.type === 'image'))
+    const chatWithImageOcrFallback = async () => {
+      try {
+        return await model.chat(coreMessages, chatOptions)
+      } catch (err) {
+        if (!messagesHaveImages || !isModelImageRejectedError(err)) throw err
+        try {
+          await ocrMessages(messages)
+        } catch (ocrError) {
+          console.warn('[stream-text] 图片未被模型接收，且 OCR 兜底不可用:', ocrError)
+          throw err
+        }
+        infoParts.push({
+          type: 'info',
+          text: t('Current model {{modelName}} does not support image input, using OCR to process images', {
+            modelName: model.modelId,
+          }),
+        })
+        coreMessages = await convertToModelMessages(messages, { modelSupportVision: false })
+        return await model.chat(coreMessages, chatOptions)
+      }
+    }
+    result = await chatWithImageOcrFallback()
 
     return { result, coreMessages }
   } catch (err) {

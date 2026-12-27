@@ -1,5 +1,6 @@
 import type { ModelMessage, ToolSet } from 'ai'
 import {
+  type Message,
   type MessageContentParts,
   type MessageStatus,
   type ProviderOptions,
@@ -45,6 +46,16 @@ export interface CallChatCompletionOptions<Tools extends ToolSet = ToolSet> {
   tools?: Tools
   providerOptions?: ProviderOptions
   maxSteps?: number
+  /**
+   * T10: 原始项目消息（含 files / contentParts）。
+   * 供需要「原样回传富内容块」的 provider 使用，例如 DeepSeek Anthropic 协议的
+   * document(image/file) 块与 read_link 签名回传（见 docs/搜索编排.md）
+   */
+  rawMessages?: Message[]
+  /** T12: 服务端联网搜索（DeepSeek: deepseek_web_search）；关闭思考=联网搜索，开启思考=深度思考搜索 */
+  serverSearch?: boolean
+  /** T12: 阅读链接（DeepSeek: deepseek_read_url） */
+  serverReadUrl?: boolean
 }
 
 export interface ResultChange {

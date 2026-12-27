@@ -7,6 +7,7 @@ import type {
   SessionType,
 } from '../../../shared/types'
 import * as remote from '../../packages/remote'
+import { detectModelInfo, isModelInfoIncomplete, mergeDetectedIntoModel } from '../../utils/model-capabilities'
 import type { ModelSettingUtil } from './interface'
 
 export default abstract class BaseConfig implements ModelSettingUtil {
@@ -97,43 +98,56 @@ export default abstract class BaseConfig implements ModelSettingUtil {
       return models
     }
 
+    let enriched = models
     try {
       // 检查模型信息是否完整，只查询信息不完整的模型
       const incompleteModels = models.filter(
         (model) => !model.type || !model.capabilities || !model.contextWindow || !model.maxOutput
       )
 
-      if (incompleteModels.length === 0) {
-        // 所有模型信息都完整，无需API请求
-        return models
-      }
+      if (incompleteModels.length > 0) {
+        // 收集需要查询的模型ID，最多100个
+        const modelIds = incompleteModels.map((model) => model.modelId).slice(0, 100)
 
-      // 收集需要查询的模型ID，最多100个
-      const modelIds = incompleteModels.map((model) => model.modelId).slice(0, 100)
+        // 调用API获取模型信息
+        const modelsInfoData = await remote.getProviderModelsInfo({ modelIds })
 
-      // 调用API获取模型信息
-      const modelsInfoData = await remote.getProviderModelsInfo({ modelIds })
-
-      // 用获取到的信息丰富现有模型数据，只添加缺失的字段
-      return models.map((model) => {
-        const modelInfo = modelsInfoData[model.modelId]
-        if (modelInfo) {
-          return {
-            ...model,
-            type: model.type || modelInfo.type,
-            capabilities: model.capabilities || modelInfo.capabilities,
-            contextWindow: model.contextWindow || modelInfo.contextWindow,
-            maxOutput: model.maxOutput || modelInfo.maxOutput,
-            nickname: model.nickname || modelInfo.nickname,
-            labels: model.labels || modelInfo.labels,
+        // 用获取到的信息丰富现有模型数据，只添加缺失的字段
+        enriched = models.map((model) => {
+          const modelInfo = modelsInfoData[model.modelId]
+          if (modelInfo) {
+            return {
+              ...model,
+              type: model.type || modelInfo.type,
+              capabilities: model.capabilities || modelInfo.capabilities,
+              contextWindow: model.contextWindow || modelInfo.contextWindow,
+              maxOutput: model.maxOutput || modelInfo.maxOutput,
+              nickname: model.nickname || modelInfo.nickname,
+              labels: model.labels || modelInfo.labels,
+            }
           }
-        }
-        return model
-      })
+          return model
+        })
+      }
     } catch (error) {
-      // 如果获取模型信息失败，返回原始模型列表
+      // 如果获取模型信息失败，返回原始模型列表（下面仍会尝试本地补全）
       Sentry.captureException(error)
-      return models
     }
+
+    // T24: Chatbox 接口查不到（新模型 / 未收录）时，用 models.dev + 模型名启发式自动补齐能力与上下文，
+    // 这样「获取模型」后模型的能力（视觉 / 推理 / 工具使用）会自动勾上，不用用户逐个手动点
+    return await Promise.all(
+      enriched.map(async (model) => {
+        if (!isModelInfoIncomplete(model)) {
+          return model
+        }
+        try {
+          const detected = await detectModelInfo(model.modelId)
+          return mergeDetectedIntoModel(model, detected)
+        } catch {
+          return model
+        }
+      })
+    )
   }
 }

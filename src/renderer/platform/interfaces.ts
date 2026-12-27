@@ -69,11 +69,25 @@ export interface Platform extends Storage {
 
   parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean; error?: string; tempPath?: string }>
 
+  // T21: 按真实路径重新本地解析（发送时兜底：附件只有 providerFileId 而当前模型用不了 file_id 时重新取文本；仅桌面端实现）
+  parseLocalFileByPath?(filePath: string): Promise<{ text: string; isSupported: boolean; error?: string }>
+
+  // T21: 读取本地文件为 base64（发送时兜底：用 Kimi 平台重新抽取扫描件文本；仅桌面端实现）
+  readLocalFileBase64?(filePath: string): Promise<string | undefined>
+
+  // T26: 下载图片到本地（主进程拉取外链 + 另存为对话框；仅桌面端实现）
+  downloadImageToFile?(
+    url: string,
+    filename?: string
+  ): Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>
+
   // 为 PDF 预览写一个临时文件，返回其路径（拖拽/缓存命中场景使用；仅桌面端实现）
   writeFileForPreview?(file: File): Promise<string | undefined>
 
   // Parse PDF using pdf.js (Mobile only)
-  parsePdfWithPdfJs?(file: File): Promise<{ content: string; error?: string; textParts?: string[]; textBlocks?: any[][] }>
+  parsePdfWithPdfJs?(
+    file: File
+  ): Promise<{ content: string; error?: string; textParts?: string[]; textBlocks?: any[][] }>
 
   // Parse file using MinerU service (Desktop only)
   parseFileWithMineru?(
@@ -83,6 +97,35 @@ export interface Platform extends Storage {
 
   // Cancel MinerU parsing task (Desktop only)
   cancelMineruParse?(filePath: string): Promise<{ success: boolean; error?: string }>
+
+  // DeepSeek Chatbot 独立模块：打开/聚焦其独立窗口（Desktop only）
+  openDeepSeekChatbot?(): Promise<void>
+
+  // T4: 腾讯云「元宝搜索」(wsa SearchPro) —— 桌面端走主进程做 TC3 签名（Secret 不进渲染进程）
+  tencentYuanbaoSearch?(params: {
+    secretId: string
+    secretKey: string
+    query: string
+    cnt?: number
+    versionId?: string
+    sourceScope?: string
+    freshness?: string
+    needContent?: boolean
+  }): Promise<{
+    success: boolean
+    items?: {
+      title: string
+      url: string
+      snippet: string
+      rawContent?: string
+      siteName?: string
+      publishedAt?: string
+      score?: number
+      authority?: number
+    }[]
+    error?: string
+    requestId?: string
+  }>
 
   // parseUrl(url: string): Promise<{ key: string, title: string }>
 

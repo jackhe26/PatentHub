@@ -1,0 +1,28 @@
+{
+  "name": "deepseek-chatbot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeepSeek Chatbot 独立模块（复刻官方 build_a_chatbot / chat-demo）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config ./vite.config.ts",
+    "build": "vite build --config ./vite.config.ts",
+    "preview": "vite preview --config ./vite.config.ts",
+    "test": "vitest run --config ./vitest.config.ts",
+    "type": "tsc --noEmit -p ./tsconfig.json"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-markdown": "^9.0.0",
+    "remark-gfm": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.8",
+    "@types/react-dom": "^18.2.4",
+    "@vitejs/plugin-react": "^5.1.1",
+    "typescript": "^5.8.3",
+    "vite": "^7.2.6",
+    "vitest": "^4.0.16"
+  }
+}

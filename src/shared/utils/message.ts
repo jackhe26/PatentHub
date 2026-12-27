@@ -89,6 +89,14 @@ export function mergeMessages(a: Message, b: Message): Message {
   const ret = cloneMessage(a)
   // Merge contentParts
   ret.contentParts = [...(ret.contentParts || []), ...(b.contentParts || [])]
+  // T10 修复：合并附件与链接（sequenceMessages 会把首条 user 消息合并进空消息，
+  // 若不合并 files，DeepSeek 平台解析的 providerFileId 会被丢掉，模型收不到 document 块）
+  if (b.files?.length) {
+    ret.files = [...(ret.files || []), ...b.files]
+  }
+  if (b.links?.length) {
+    ret.links = [...(ret.links || []), ...b.links]
+  }
 
   return ret
 }

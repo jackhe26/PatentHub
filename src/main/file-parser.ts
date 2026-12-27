@@ -6,6 +6,8 @@ import * as iconv from 'iconv-lite'
 import * as path from 'path'
 import { isEpubFilePath, isOfficeFilePath } from '../shared/file-extensions'
 import { getLogger } from './util'
+import { isWindows7OrOlder } from './win7-compat'
+import { parsePdfWithLegacy } from './pdf-legacy'
 import * as os from 'os'
 import * as crypto from 'crypto'
 
@@ -156,6 +158,19 @@ function ensureDOMMatrix(): void {
 // Parse PDF using pdf-parse 2.x
 // pdf-parse 2.x API: new PDFParse({ data: Uint8Array }) => parser.getText() => Promise<TextResult>
 async function parsePdfWithPdfParse2(filePath: string): Promise<string> {
+  // Windows 7：pdf-parse 2.x 依赖 pdfjs-dist 5.x（官方要求 Node 20+），且其 worker
+  // 依赖 Node 17+ 的 structuredClone，在 Electron 22（Node 16）上会报
+  // `Invalid Root reference.`。这里改走 pdfjs 3.11 主线程解析。
+  if (isWindows7OrOlder()) {
+    try {
+      // 注意：必须静态 import（见文件顶部）。用 require('./pdf-legacy') 会因为
+      // electron-vite 把模块打包进 main.js 而在运行时找不到文件。
+      return await parsePdfWithLegacy(filePath)
+    } catch (legacyError) {
+      log.error('[pdf-parse] Win7 legacy parser failed, falling back:', legacyError)
+    }
+  }
+
   ensureDOMMatrix()
 
   let PDFParse: any
@@ -249,6 +264,11 @@ async function parsePdfWithPdfParse2(filePath: string): Promise<string> {
   log.info(`[pdf-parse] PDFParse loaded, parsing: ${filePath}`)
   try {
     const dataBuffer = fs.readFileSync(filePath)
+    // 诊断信息：确认真正读到的字节数 / PDF 文件头（正常应为 "%PDF-"）
+    const head = dataBuffer.subarray(0, 8).toString('latin1')
+    log.info(
+      `[pdf-parse] file=${filePath} bytes=${dataBuffer.length} head=${JSON.stringify(head)}`
+    )
     const uint8Array = new Uint8Array(dataBuffer)
     const parser = new PDFParse({ data: uint8Array })
     const result = await parser.getText()
@@ -257,7 +277,25 @@ async function parsePdfWithPdfParse2(filePath: string): Promise<string> {
   } catch (parseError) {
     const msg = parseError instanceof Error ? parseError.message : String(parseError)
     log.error('[pdf-parse] PDF parsing failed:', msg)
-    throw new Error(`PDF 解析失败: ${msg}`)
+
+    // 兜底重试：某些环境下 pdf-parse 会把传入的 buffer transfer 掉，
+    // 导致 pdf.js 拿到空/不完整数据（典型报错 Invalid Root reference）。
+    // 这里重新读盘并做一份全新拷贝再试一次。
+    try {
+      const retryBuffer = fs.readFileSync(filePath)
+      const retryData = new Uint8Array(retryBuffer.length)
+      retryData.set(retryBuffer)
+      log.info(`[pdf-parse] retry with fresh copy, bytes=${retryData.length}`)
+      const parser2 = new PDFParse({ data: retryData })
+      const result2 = await parser2.getText()
+      await parser2.destroy()
+      log.info('[pdf-parse] retry succeeded')
+      return result2.text as string
+    } catch (retryError) {
+      const msg2 = retryError instanceof Error ? retryError.message : String(retryError)
+      log.error('[pdf-parse] retry also failed:', msg2)
+      throw new Error(`PDF 解析失败: ${msg}`)
+    }
   }
 }
 

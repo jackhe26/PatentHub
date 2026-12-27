@@ -215,6 +215,11 @@ const electronHandler: ElectronIPC = {
 
   savePDFConvertGlobalConfig: (params: { service: string; config: { apiKey?: string } }) =>
     ipcRenderer.invoke('pdf-convert:save-global-config', params),
+
+  // DeepSeek Chatbot 独立模块（patenthub-chatbot:// 独立窗口）
+  deepseekChatbot: {
+    open: () => ipcRenderer.invoke('deepseek-chatbot:open'),
+  },
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronHandler)

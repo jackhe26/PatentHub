@@ -1,7 +1,7 @@
 {
   "name": "patent-hub",
   "productName": "PatentHub",
-  "version": "1.4.6",
+  "version": "1.5.0",
   "engines": {
     "node": ">=20.0.0 <23.0.0",
     "pnpm": ">=10.0.0"
@@ -17,8 +17,9 @@
     "build:web": "cross-env CHATBOX_BUILD_PLATFORM=web electron-vite build && pnpm run delete-sourcemaps",
     "delete-sourcemaps": "ts-node ./.erb/scripts/delete-source-maps-runner.js",
     "postinstall": "node .erb/scripts/postinstall.cjs",
-    "package": "ts-node -e \"const fs=require('fs'); const yml=fs.readFileSync('electron-builder.yml','utf8'); const date=new Date().toISOString().slice(0,10).replace(/-/g,'-'); const out=yml.replace(/\\\\$\\\\{version\\\\}-Setup\\\\.\\\\{ext\\\\}/,'\\\\${version}-'+date+'-Setup.\\\\${ext}').replace(/\\\\$\\\\{version\\\\}-Portable\\\\.\\\\{ext\\\\}/,'\\\\${version}-'+date+'-Portable.\\\\${ext}'); fs.writeFileSync('electron-builder.yml',out);\" && ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never --win && ts-node -e \"const fs=require('fs'); const yml=fs.readFileSync('electron-builder.yml','utf8'); const out=yml.replace(/\\\\$\\\\{version\\\\}-[0-9-]+-Setup\\\\.\\\\{ext\\\\}/,'\\\\${version}-Setup.\\\\${ext}').replace(/\\\\$\\\\{version\\\\}-[0-9-]+-Portable\\\\.\\\\{ext\\\\}/,'\\\\${version}-Portable.\\\\${ext}'); fs.writeFileSync('electron-builder.yml',out);\"",
-    "package:all": "ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never --win --mac --linux",
+    "package": "pnpm run chatbot:build && ts-node -e \"const fs=require('fs'); const yml=fs.readFileSync('electron-builder.yml','utf8'); const date=new Date().toISOString().slice(0,10).replace(/-/g,'-'); const out=yml.replace(/\\\\$\\\\{version\\\\}-Setup\\\\.\\\\{ext\\\\}/,'\\\\${version}-'+date+'-Setup.\\\\${ext}').replace(/\\\\$\\\\{version\\\\}-Portable\\\\.\\\\{ext\\\\}/,'\\\\${version}-'+date+'-Portable.\\\\${ext}'); fs.writeFileSync('electron-builder.yml',out);\" && ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never --win && ts-node -e \"const fs=require('fs'); const yml=fs.readFileSync('electron-builder.yml','utf8'); const out=yml.replace(/\\\\$\\\\{version\\\\}-[0-9-]+-Setup\\\\.\\\\{ext\\\\}/,'\\\\${version}-Setup.\\\\${ext}').replace(/\\\\$\\\\{version\\\\}-[0-9-]+-Portable\\\\.\\\\{ext\\\\}/,'\\\\${version}-Portable.\\\\${ext}'); fs.writeFileSync('electron-builder.yml',out);\"",
+    "package:win7": "node scripts/build-win7.mjs",
+    "package:all": "pnpm run chatbot:build && ts-node ./.erb/scripts/clean.js && pnpm run build && electron-builder build --publish never --win --mac --linux",
     "release:web": "bash release-web.sh",
     "release:mac": "bash release-mac.sh",
     "release:linux": "bash release-linux.sh",
@@ -31,7 +32,11 @@
     "dev:local": "cross-env USE_LOCAL_API=true pnpm start",
     "dev:web": "cross-env DEV_WEB_ONLY=true CHATBOX_BUILD_PLATFORM=web pnpm start",
     "dev:debug": "cross-env MAIN_ARGS=\"--inspect=5858\" pnpm start",
-    "start": "electron-vite dev",
+    "check:runtime": "node scripts/check-runtime.mjs",
+    "chatbot:dev": "vite --config deepseek-chatbot/vite.config.ts",
+    "chatbot:build": "vite build --config deepseek-chatbot/vite.config.ts",
+    "chatbot:test": "vitest run --config deepseek-chatbot/vitest.config.ts",
+    "start": "node scripts/check-runtime.mjs && electron-vite dev",
     "start:main": "cross-env NODE_ENV=development electronmon -r ts-node/register/transpile-only .",
     "start:preload": "electron-vite build --preload --watch",
     "start:renderer": "electron-vite",

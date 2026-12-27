@@ -185,4 +185,9 @@ export interface ElectronIPC {
 
   savePDFConvertGlobalConfig: (params: { service: string; config: { apiKey?: string } }) =>
     Promise<{ success: boolean; error?: string }>
+
+  /** DeepSeek Chatbot 独立模块：打开/聚焦其独立窗口（桌面端） */
+  deepseekChatbot: {
+    open: () => Promise<boolean>
+  }
 }

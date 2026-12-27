@@ -37,6 +37,7 @@ export function MessageAttachmentGrid({ files, links }: MessageAttachmentGridPro
               fileType={file.fileType}
               byteLength={file.byteLength}
               storageKey={file.storageKey}
+              parserUsed={file.parserUsed}
             />
           </div>
         ))}

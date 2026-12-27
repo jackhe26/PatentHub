@@ -1,4 +1,5 @@
 import type { ModelInterface } from '@shared/models/types'
+import { resolveContentImagePart } from '@shared/utils/image-part'
 import type { ModelMessage } from 'ai'
 import pMap from 'p-map'
 import { createModelDependencies } from '@/adapters'
@@ -11,12 +12,12 @@ export async function imageOCR(ocrModel: ModelInterface, messages: Message[]) {
     await pMap(msg.contentParts, async (c) => {
       if (c.type === 'image' && !c.ocrResult) {
         const image = c
-        const dataUrl = image.storageKey
-        const imageData = await dependencies.storage.getImage(dataUrl)
-        if (!imageData) {
+        const resolved = await resolveContentImagePart(image, (key) => dependencies.storage.getImage(key))
+        if (!resolved.ok) {
+          console.warn(`[imageOCR] 跳过无法读取的图片（${image.storageKey || '空 key'}）：${resolved.reason}`)
           return c
         }
-        const ocrResult = await doOCR(ocrModel, imageData)
+        const ocrResult = await doOCR(ocrModel, resolved.image.dataUrl)
         image.ocrResult = ocrResult
         return c
       }

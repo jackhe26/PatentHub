@@ -45,6 +45,10 @@ function Index() {
   const sessionWebBrowsingMap = useUIStore((s) => s.sessionWebBrowsingMap)
   const setSessionWebBrowsing = useUIStore((s) => s.setSessionWebBrowsing)
   const clearSessionWebBrowsing = useUIStore((s) => s.clearSessionWebBrowsing)
+  // T25: 图片搜索模式（new 会话 → 正式会话时转移）
+  const sessionImageSearchMap = useUIStore((s) => s.sessionImageSearchMap)
+  const setSessionImageSearch = useUIStore((s) => s.setSessionImageSearch)
+  const clearSessionImageSearch = useUIStore((s) => s.clearSessionImageSearch)
   const [session, setSession] = useState<Session>({
     id: 'new',
     ...initEmptyChatSession(),
@@ -132,6 +136,13 @@ function Index() {
         clearSessionWebBrowsing('new')
       }
 
+      // T25: Transfer image search mode from "new" session to the actual session
+      const newSessionImageSearch = sessionImageSearchMap['new']
+      if (newSessionImageSearch !== undefined) {
+        setSessionImageSearch(newSession.id, newSessionImageSearch)
+        clearSessionImageSearch('new')
+      }
+
       switchCurrentSession(newSession.id)
 
       void submitNewUserMessage(newSession.id, {
@@ -148,6 +159,9 @@ function Index() {
       sessionWebBrowsingMap,
       setSessionWebBrowsing,
       clearSessionWebBrowsing,
+      sessionImageSearchMap,
+      setSessionImageSearch,
+      clearSessionImageSearch,
     ]
   )
 

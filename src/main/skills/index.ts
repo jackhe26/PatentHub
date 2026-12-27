@@ -8,8 +8,12 @@ import { skillService } from './SkillService'
 import { searchSkills } from './search'
 
 export async function initializeSkillsModule() {
-  // 初始化数据库
-  await initializeDatabase()
+  // 初始化数据库（Windows 7 等环境下 libsql 原生绑定可能不可用 -> 降级）
+  const client = await initializeDatabase()
+  if (!client) {
+    console.warn('[Skills] 本地数据库不可用，跳过 skills IPC 注册（基础功能不受影响）')
+    return
+  }
 
   // 注册 IPC handlers
   ipcMain.handle('skills:list', async () => {

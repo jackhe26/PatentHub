@@ -203,7 +203,9 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('ensureAutoLaunch', enable)
   }
 
-  async parseFileLocally(file: File): Promise<{ key?: string; isSupported: boolean; error?: string; tempPath?: string }> {
+  async parseFileLocally(
+    file: File
+  ): Promise<{ key?: string; isSupported: boolean; error?: string; tempPath?: string }> {
     let result: { text: string; isSupported: boolean; error?: string; rawError?: string; tempPath?: string }
     if (!file.path) {
       // 拖拽/粘贴的文件没有 path：读取内容交给主进程写临时文件解析（支持 PDF 等二进制）
@@ -228,6 +230,48 @@ export default class DesktopPlatform implements Platform {
     return { key, isSupported: true, tempPath: result.tempPath }
   }
 
+  // T21: 按真实路径重新本地解析（发送时兜底：附件只有 providerFileId 而当前模型用不了 file_id 时重新取文本）
+  async parseLocalFileByPath(filePath: string): Promise<{ text: string; isSupported: boolean; error?: string }> {
+    try {
+      const resultJSON = await this.ipc.invoke('parseFileLocally', JSON.stringify({ filePath }))
+      const result = JSON.parse(resultJSON)
+      return {
+        text: result.text || '',
+        isSupported: !!result.isSupported,
+        error: result.error || result.rawError,
+      }
+    } catch (error) {
+      return { text: '', isSupported: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  // T21: 读取本地文件为 base64（发送时兜底：用 Kimi 平台重新抽取扫描件文本）
+  async readLocalFileBase64(filePath: string): Promise<string | undefined> {
+    try {
+      const resultJSON = await this.ipc.invoke('readFileBase64', filePath)
+      const result = JSON.parse(resultJSON) as { success?: boolean; base64?: string }
+      if (!result.success || !result.base64) {
+        return undefined
+      }
+      return result.base64
+    } catch (error) {
+      console.error('[readLocalFileBase64] failed:', error)
+      return undefined
+    }
+  }
+
+  // T26: 下载图片到本地（主进程拉取外链 + 另存为对话框）
+  async downloadImageToFile(
+    url: string,
+    filename?: string
+  ): Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }> {
+    try {
+      const resultJSON = await this.ipc.invoke('downloadImageToFile', { url, filename })
+      return JSON.parse(resultJSON)
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
 
   // 仅为 PDF 预览写临时文件（拖拽/缓存命中场景，无 file.path 时使用），返回临时文件路径
   async writeFileForPreview(file: File): Promise<string | undefined> {
@@ -263,6 +307,25 @@ export default class DesktopPlatform implements Platform {
 
   async cancelMineruParse(filePath: string): Promise<{ success: boolean; error?: string }> {
     return this.ipc.invoke('parser:cancel-mineru-parse', filePath)
+  }
+
+  // DeepSeek Chatbot 独立模块：主进程打开/聚焦 patenthub-chatbot:// 独立窗口
+  async openDeepSeekChatbot(): Promise<void> {
+    await this.ipc.deepseekChatbot.open()
+  }
+
+  // T4: 腾讯云「元宝搜索」(wsa SearchPro) —— TC3 签名在主进程完成
+  async tencentYuanbaoSearch(params: {
+    secretId: string
+    secretKey: string
+    query: string
+    cnt?: number
+    versionId?: string
+    sourceScope?: string
+    freshness?: string
+    needContent?: boolean
+  }) {
+    return this.ipc.invoke('web-search:tencent-yuanbao', params)
   }
 
   public async parseUrl(url: string): Promise<{ key: string; title: string }> {

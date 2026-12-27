@@ -26,6 +26,8 @@ import {
   IconAlertCircle,
   IconArrowBackUp,
   IconArrowUp,
+  IconCheck,
+  IconChevronDown,
   IconChevronRight,
   IconCirclePlus,
   IconFilePencil,
@@ -33,6 +35,7 @@ import {
   IconHammer,
   IconLink,
   IconPhoto,
+  IconPhotoSearch,
   IconPin,
   IconPinned,
   IconPlayerStopFilled,
@@ -67,6 +70,13 @@ import {
 import { trackingEvent } from '@/packages/event'
 import { getModelContextWindowSync } from '@/packages/model-context'
 import * as picUtils from '@/packages/pic_utils'
+import {
+  getDefaultSearchAgentId,
+  getSearchAgentName,
+  getUsableSearchAgents,
+  isSearchAgentId,
+} from '@/packages/web-search/agents'
+import { getServerSearchRoute } from '@shared/utils/provider-search-route'
 import platform from '@/platform'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
@@ -210,6 +220,38 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       [currentSessionId, setSessionWebBrowsing]
     )
 
+    // T1: 会话级「搜索引擎」切换（undefined = 自动，使用设置里的默认引擎）
+    const webSearchConfig = useSettingsStore((state) => state.extension.webSearch)
+    const sessionSearchAgentMap = useUIStore((s) => s.sessionSearchAgentMap)
+    const setSessionSearchAgent = useUIStore((s) => s.setSessionSearchAgent)
+    // 可用引擎 = 已启用且已配置 Key，按规划优先级排序（DeepSeek → Kimi → 元宝 → Bing/Baidu → ...）
+    const usableSearchAgents = useMemo(() => getUsableSearchAgents(webSearchConfig), [webSearchConfig])
+    const usableSearchAgentIds = useMemo(() => usableSearchAgents.map((agent) => agent.id), [usableSearchAgents])
+    const defaultSearchAgentId = useMemo(() => getDefaultSearchAgentId(webSearchConfig), [webSearchConfig])
+    const searchAgentOverride = sessionSearchAgentMap[currentSessionId || 'new']
+    const isSearchAgentAuto =
+      !isSearchAgentId(searchAgentOverride) || !usableSearchAgentIds.includes(searchAgentOverride)
+    const effectiveSearchAgentId = isSearchAgentAuto ? defaultSearchAgentId : searchAgentOverride
+    const effectiveSearchAgentName = getSearchAgentName(effectiveSearchAgentId)
+    const defaultSearchAgentName = getSearchAgentName(defaultSearchAgentId)
+    // T22: 模型自带服务端联网（deepseek-flash / kimi-k3.1-pro 等）时优先走模型服务端搜索，与下方引擎选择无关
+    const serverSearchRoute = useMemo(
+      () => getServerSearchRoute(model?.provider, model?.modelId),
+      [model?.provider, model?.modelId]
+    )
+    const webSearchDisplayText = serverSearchRoute ? serverSearchRoute.name : effectiveSearchAgentName
+
+    // T25: 会话级「图片搜索」模式（发送时直接调 DeepSeek 图片搜索，不经模型决策）
+    const sessionImageSearchMap = useUIStore((s) => s.sessionImageSearchMap)
+    const setSessionImageSearch = useUIStore((s) => s.setSessionImageSearch)
+    const imageSearchMode = !!sessionImageSearchMap[currentSessionId || 'new']
+    const setImageSearchMode = useCallback(
+      (enabled: boolean) => {
+        setSessionImageSearch(currentSessionId || 'new', enabled)
+      },
+      [currentSessionId, setSessionImageSearch]
+    )
+
     const { messageInput, setMessageInput, clearDraft } = useMessageInput('', { isNewSession })
 
     // Pre-constructed message state (scoped by session)
@@ -243,7 +285,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
         messageInput,
         pictureKeys,
         preConstructedMessage.preprocessedFiles,
-        preConstructedMessage.preprocessedLinks
+        preConstructedMessage.preprocessedLinks.filter((link: { error?: string }) => !link.error)
       )
       setPreConstructedMessage((prev) => ({
         ...prev,
@@ -530,8 +572,22 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
       // 有解析失败的文件或链接时，阻止发送并显示 toast
       if (hasPreprocessErrors) {
-        toastActions.add(t('Some files failed to parse. Please remove them and try again.'))
-        return
+        const hasErrorFiles = Object.values(preConstructedMessage.preprocessingStatus.files || {}).some(
+          (status) => status === 'error'
+        )
+        const hasErrorLinks = Object.values(preConstructedMessage.preprocessingStatus.links || {}).some(
+          (status) => status === 'error'
+        )
+        if (hasErrorFiles) {
+          toastActions.add(t('Some files failed to parse. Please remove them and try again.'))
+          return
+        }
+        if (hasErrorLinks) {
+          // 链接解析失败不阻塞发送：失败链接不会进入消息（无正文），URL 仍在输入文本里，可交给模型联网搜索 / 读链接
+          toastActions.add(
+            t('Some links could not be parsed and will be ignored. They will be sent as plain URLs.')
+          )
+        }
       }
 
       // 未选择模型时 显示error tip
@@ -779,15 +835,25 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
     const insertFiles = async (files: File[]) => {
       for (const file of files) {
-        // 文件和图片插入方法复用，会导致 svg、gif 这类不支持的图片也被插入，但暂时没看到有什么问题
+        // 「添加图片」「选择文件」共用此方法：图片统一转 base64 存入 pictureKeys，其余文件走附件解析
         if (file.type.startsWith('image/')) {
-          const base64 = await picUtils.getImageBase64AndResize(file)
-          const key = StorageKeyGenerator.picture('input-box')
-          await storage.setBlob(key, base64)
-          setPreConstructedMessage((prev) => ({
-            ...prev,
-            pictureKeys: [...(prev.pictureKeys || []), key].slice(-8),
-          })) // Maximum 8 images
+          try {
+            const base64 = await picUtils.getImageBase64AndResize(file)
+            const key = StorageKeyGenerator.picture('input-box')
+            await storage.setBlob(key, base64)
+            setPreConstructedMessage((prev) => ({
+              ...prev,
+              pictureKeys: [...(prev.pictureKeys || []), key].slice(-8),
+            })) // Maximum 8 images
+          } catch (error) {
+            // 图片解码失败（例如扩展名是图片但内容损坏）时给出提示，避免未捕获的 Promise 异常
+            toastActions.add(
+              t('Failed to upload {{filename}}: {{error}}', {
+                filename: file.name,
+                error: (error as Error)?.message || String(error),
+              })
+            )
+          }
         } else {
           // Check if file type is supported
           if (!isSupportedFile(file.name)) {
@@ -1076,7 +1142,11 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 size="sm"
                 id={dom.messageInputID}
                 ref={inputRef}
-                placeholder={t('Type your question here...') || ''}
+                placeholder={
+                  imageSearchMode
+                    ? '图片搜索：描述你想要的图片，或粘贴/拖入一张图片以图搜图'
+                    : t('Type your question here...') || ''
+                }
                 bg="transparent"
                 autosize={true}
                 minRows={2}
@@ -1143,6 +1213,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       fileType={file.type}
                       status={status}
                       errorMessage={preprocessedFile?.error}
+                      parserUsed={preprocessedFile?.parserUsed}
                       onErrorClick={() => {
                         if (preprocessedFile?.error) {
                           void NiceModal.show('file-parse-error', {
@@ -1208,7 +1279,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 className="hidden"
                 onChange={onFileInputChange}
                 multiple
-                accept={getFileAcceptString()}
+                accept={getFileAcceptString({ includeImages: true })}
               />
 
               {/* Left Group: Tool Buttons */}
@@ -1257,7 +1328,18 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   </KnowledgeBaseMenu>
                 )}
 
-                <Tooltip label={t('Web Search')} position="top" withArrow disabled={isSmallScreen}>
+                <Tooltip
+                  label={
+                    webBrowsingMode
+                      ? serverSearchRoute
+                        ? `${serverSearchRoute.name} · ${serverSearchRoute.note}`
+                        : `${t('Search engine')}: ${effectiveSearchAgentName}`
+                      : t('Web Search')
+                  }
+                  position="top"
+                  withArrow
+                  disabled={isSmallScreen}
+                >
                   <UnstyledButton
                     onClick={() => {
                       setWebBrowsingMode(!webBrowsingMode)
@@ -1274,6 +1356,104 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     />
                   </UnstyledButton>
                 </Tooltip>
+
+                {/* T25: 图片搜索模式（发送时直接调 DeepSeek 图片搜索，不经模型决策） */}
+                <Tooltip
+                  label={
+                    imageSearchMode
+                      ? '图片搜索：开（发送时直接搜图，结果以图片卡片展示；不经过模型）'
+                      : '图片搜索（以文搜图 / 以图搜图）'
+                  }
+                  position="top"
+                  withArrow
+                  disabled={isSmallScreen}
+                >
+                  <UnstyledButton
+                    onClick={() => {
+                      setImageSearchMode(!imageSearchMode)
+                      dom.focusMessageInput()
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+                  >
+                    <IconPhotoSearch
+                      size={toolbarIconSize}
+                      strokeWidth={1.8}
+                      className={
+                        imageSearchMode ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--chatbox-tint-secondary)]'
+                      }
+                    />
+                  </UnstyledButton>
+                </Tooltip>
+                {imageSearchMode && (
+                  <Tooltip
+                    label="图片搜索模式：以文搜图（输入文字）或以图搜图（粘贴/拖入一张图片）。发送后直接调用 DeepSeek 图片搜索，结果以图片卡片展示（5 元/1000 次）"
+                    position="top"
+                    withArrow
+                  >
+                    <div className="flex items-center gap-1 px-2 py-1 rounded-lg">
+                      <Text size="xs" className="text-[var(--chatbox-tint-brand)]">
+                        图片搜索
+                      </Text>
+                    </div>
+                  </Tooltip>
+                )}
+
+                {/* T22: 服务端联网（模型内置搜索）—— 明确告诉用户实际用的是模型服务端搜索，不是下面的引擎 */}
+                {webBrowsingMode && serverSearchRoute && (
+                  <Tooltip label={serverSearchRoute.note} position="top" withArrow>
+                    <div className="flex items-center gap-1 px-2 py-1 rounded-lg">
+                      <Text size="xs" className="text-[var(--chatbox-tint-brand)]">
+                        {webSearchDisplayText}
+                      </Text>
+                    </div>
+                  </Tooltip>
+                )}
+
+                {/* T1: 会话级搜索引擎切换（仅当联网搜索开启、非服务端联网且至少启用了一个引擎时显示） */}
+                {webBrowsingMode && !serverSearchRoute && usableSearchAgents.length > 0 && (
+                  <Menu position="top" shadow="md" keepMounted>
+                    <Menu.Target>
+                      <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
+                        <Text size="xs" className="text-[var(--chatbox-tint-secondary)]">
+                          {effectiveSearchAgentName}
+                        </Text>
+                        <IconChevronDown size={14} className="text-[var(--chatbox-tint-tertiary)]" />
+                      </UnstyledButton>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Label>{t('Search Engine')}</Menu.Label>
+                      <Menu.Item
+                        onClick={() => {
+                          setSessionSearchAgent(currentSessionId || 'new', undefined)
+                          dom.focusMessageInput()
+                        }}
+                      >
+                        <Flex justify="space-between" align="center" gap="xs">
+                          <Text size="sm">
+                            {t('Auto')} ({defaultSearchAgentName})
+                          </Text>
+                          {isSearchAgentAuto ? <IconCheck size={14} color="var(--chatbox-tint-brand)" /> : null}
+                        </Flex>
+                      </Menu.Item>
+                      {usableSearchAgents.map((agent) => (
+                        <Menu.Item
+                          key={agent.id}
+                          onClick={() => {
+                            setSessionSearchAgent(currentSessionId || 'new', agent.id)
+                            dom.focusMessageInput()
+                          }}
+                        >
+                          <Flex justify="space-between" align="center" gap="xs">
+                            <Text size="sm">{agent.name}</Text>
+                            {!isSearchAgentAuto && effectiveSearchAgentId === agent.id ? (
+                              <IconCheck size={14} color="var(--chatbox-tint-brand)" />
+                            ) : null}
+                          </Flex>
+                        </Menu.Item>
+                      ))}
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
 
                 {!isSmallScreen &&
                   (showRollbackThreadButton ? (

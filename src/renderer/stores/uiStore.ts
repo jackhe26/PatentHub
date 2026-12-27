@@ -26,6 +26,10 @@ export const uiStore = createStore(
         openAboutDialog: false, // 是否展示相关信息的窗口
         inputBoxWebBrowsingMode: false,
         sessionWebBrowsingMap: {} as Record<string, boolean | undefined>,
+        // T1: 会话级「搜索引擎」覆盖（主界面切换）；undefined = 使用设置里的默认引擎（auto）
+        sessionSearchAgentMap: {} as Record<string, string | undefined>,
+        // T25: 会话级「图片搜索」模式（发送时直接调 DeepSeek 图片搜索，不经模型决策）
+        sessionImageSearchMap: {} as Record<string, boolean | undefined>,
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
         sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'> | undefined>,
@@ -161,6 +165,19 @@ export const uiStore = createStore(
           set({ currentWebBrowsingDisplay: { sessionId, value } })
         },
 
+        // T1: 会话级搜索引擎覆盖（主界面输入框里切换；传 undefined 恢复「自动」= 设置里的默认引擎）
+        setSessionSearchAgent: (sessionId: string, agentId: string | undefined) => {
+          set((state) => {
+            const newMap = { ...state.sessionSearchAgentMap }
+            if (!agentId) {
+              delete newMap[sessionId]
+            } else {
+              newMap[sessionId] = agentId
+            }
+            return { sessionSearchAgentMap: newMap }
+          })
+        },
+
         // Toggle web browsing for a session using the cached display value
         toggleSessionWebBrowsing: (sessionId: string) => {
           const { currentWebBrowsingDisplay } = get()
@@ -178,6 +195,24 @@ export const uiStore = createStore(
             // Update cache to keep it in sync
             currentWebBrowsingDisplay: { sessionId, value: newValue },
           }))
+        },
+
+        // T25: 会话级「图片搜索」模式（undefined/false = 关闭）
+        setSessionImageSearch: (sessionId: string, enabled: boolean) => {
+          set((state) => ({
+            sessionImageSearchMap: {
+              ...state.sessionImageSearchMap,
+              [sessionId]: enabled,
+            },
+          }))
+        },
+
+        clearSessionImageSearch: (sessionId: string = 'new') => {
+          set((state) => {
+            const newMap = { ...state.sessionImageSearchMap }
+            delete newMap[sessionId]
+            return { sessionImageSearchMap: newMap }
+          })
         },
 
         setNewSessionState: (
@@ -208,6 +243,8 @@ export const uiStore = createStore(
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,
+        sessionSearchAgentMap: state.sessionSearchAgentMap,
+        sessionImageSearchMap: state.sessionImageSearchMap,
       }),
       storage: safeStorage,
     }

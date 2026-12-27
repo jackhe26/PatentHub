@@ -12,46 +12,102 @@
 // ===== DOMMatrix polyfill for pdf-parse - 必须在所有 import 之前执行 =====
 // 使用强制方式设置全局变量，确保在任何模块加载前 polyfill 就存在
 const DOMMatrixPolyfill = class DOMMatrix {
-  a = 1; b = 0; c = 0; d = 1; e = 0; f = 0
-  m11 = 1; m12 = 0; m13 = 0; m14 = 0
-  m21 = 0; m22 = 1; m23 = 0; m24 = 0
-  m31 = 0; m32 = 0; m33 = 1; m34 = 0
-  m41 = 0; m42 = 0; m43 = 0; m44 = 1
+  a = 1
+  b = 0
+  c = 0
+  d = 1
+  e = 0
+  f = 0
+  m11 = 1
+  m12 = 0
+  m13 = 0
+  m14 = 0
+  m21 = 0
+  m22 = 1
+  m23 = 0
+  m24 = 0
+  m31 = 0
+  m32 = 0
+  m33 = 1
+  m34 = 0
+  m41 = 0
+  m42 = 0
+  m43 = 0
+  m44 = 1
   constructor(input?: string | number[]) {
     if (input && typeof input === 'string') {
       const match = input.match(/matrix\(([^)]+)\)/)
       if (match) {
         const values = match[1].split(',').map(Number)
         if (values.length === 6) {
-          this.a = values[0]; this.b = values[1]; this.c = values[2]
-          this.d = values[3]; this.e = values[4]; this.f = values[5]
-          this.m11 = values[0]; this.m12 = values[1]
-          this.m21 = values[2]; this.m22 = values[3]
-          this.m41 = values[4]; this.m42 = values[5]
+          this.a = values[0]
+          this.b = values[1]
+          this.c = values[2]
+          this.d = values[3]
+          this.e = values[4]
+          this.f = values[5]
+          this.m11 = values[0]
+          this.m12 = values[1]
+          this.m21 = values[2]
+          this.m22 = values[3]
+          this.m41 = values[4]
+          this.m42 = values[5]
         }
       }
     }
   }
-  multiply() { return new DOMMatrixPolyfill() }
-  translate() { return new DOMMatrixPolyfill() }
-  scale() { return new DOMMatrixPolyfill() }
-  rotate() { return new DOMMatrixPolyfill() }
-  flipX() { return new DOMMatrixPolyfill() }
-  flipY() { return new DOMMatrixPolyfill() }
-  inverse() { return new DOMMatrixPolyfill() }
-  toString() { return `matrix(${this.a}, ${this.b}, ${this.c}, ${this.d}, ${this.e}, ${this.f})` }
+  multiply() {
+    return new DOMMatrixPolyfill()
+  }
+  translate() {
+    return new DOMMatrixPolyfill()
+  }
+  scale() {
+    return new DOMMatrixPolyfill()
+  }
+  rotate() {
+    return new DOMMatrixPolyfill()
+  }
+  flipX() {
+    return new DOMMatrixPolyfill()
+  }
+  flipY() {
+    return new DOMMatrixPolyfill()
+  }
+  inverse() {
+    return new DOMMatrixPolyfill()
+  }
+  toString() {
+    return `matrix(${this.a}, ${this.b}, ${this.c}, ${this.d}, ${this.e}, ${this.f})`
+  }
 }
 // 强制设置到 global 和 globalThis
 ;(global as any).DOMMatrix = DOMMatrixPolyfill
 ;(globalThis as any).DOMMatrix = DOMMatrixPolyfill
 
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, session, shell, Tray } from 'electron'
+import './polyfills'
+
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, session, shell, Tray } from 'electron'
 import electronDebug from 'electron-debug'
 import log from 'electron-log/main'
 import { autoUpdater } from 'electron-updater'
 import os from 'os'
 import path from 'path'
 import fs from 'fs'
+
+// ========== Windows 7：强制软件渲染 ==========
+// Win7 上（尤其是虚拟机/老显卡）D3D11/D3D9 经常不可用，Chromium 的 GPU 进程会因
+// EGL 初始化失败直接退出，导致 BrowserWindow 永远不会显示（进程在跑但没窗口）。
+// 这里在 app ready 之前关掉 GPU 合成，走软件渲染。
+if (process.platform === 'win32') {
+  const winMajor = Number(os.release().split('.')[0])
+  if (winMajor > 0 && winMajor < 6.2) {
+    app.commandLine.appendSwitch('disable-gpu')
+    app.commandLine.appendSwitch('disable-gpu-compositing')
+    app.commandLine.appendSwitch('disable-direct-composition')
+    console.log('[win7] GPU disabled (software rendering)')
+  }
+}
 
 // ========== Portable版本用户数据目录配置 ==========
 // 修复Portable版本PDF预览显示异常问题
@@ -90,9 +146,19 @@ import {
 import * as windowState from './window_state'
 import { registerIPCHandlers as registerPdfTranslateIPCHandlers } from './pdf-translate/index.js'
 import { registerPDFConvertHandlers } from './pdf-convert/ipc-handlers.js'
+import { registerTencentYuanbaoSearchHandler } from './tencent-yuanbao-search.js'
+import {
+  maybeAutoNavigateToEmbeddedChatbot,
+  registerDeepseekChatbotIpc,
+  registerDeepseekChatbotProtocol,
+  registerDeepseekChatbotScheme,
+} from './deepseek-chatbot-window.js'
 import { initializeSkillsModule } from './skills'
 import { initializeAgentsModule } from './agents'
 import { abortAllRunningAgents, getRunningAgentSessions } from './agents/AgentExecutor'
+
+// DeepSeek Chatbot 独立模块：自定义协议必须在 app ready 之前注册（否则页面为 opaque origin，localStorage / IndexedDB 不可用）
+registerDeepseekChatbotScheme()
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
   .then((mod) => mod.getInitPromise())
@@ -329,9 +395,7 @@ async function confirmCloseWhileAgentRunning(): Promise<void> {
         runningSessions.length > 1
           ? `当前有 ${runningSessions.length} 个 Agent 任务正在执行`
           : '当前有 Agent 任务正在执行',
-      detail:
-        '现在关闭会中断正在执行的任务（可能正在读写文件或执行命令）。\n\n' +
-        '建议等待任务执行完毕后再关闭窗口。',
+      detail: '现在关闭会中断正在执行的任务（可能正在读写文件或执行命令）。\n\n' + '建议等待任务执行完毕后再关闭窗口。',
       buttons: ['继续等待（不关闭）', '最小化到托盘（后台继续运行）', '停止任务并退出'],
       defaultId: 0,
       cancelId: 0,
@@ -611,11 +675,25 @@ if (!gotTheLock) {
       proxy.init()
       registerPdfTranslateIPCHandlers()
       registerPDFConvertHandlers()
-      
-      // Initialize Skills & Agents modules
-      await initializeSkillsModule()
-      initializeAgentsModule()
-      
+      // T4: 腾讯云「元宝搜索」(wsa) —— TC3 签名在主进程完成
+      registerTencentYuanbaoSearchHandler()
+      // DeepSeek Chatbot 独立模块：patenthub-chatbot:// 静态产物协议 + 侧边栏入口 IPC
+      registerDeepseekChatbotProtocol()
+      registerDeepseekChatbotIpc()
+      maybeAutoNavigateToEmbeddedChatbot(mainWindow)
+
+      // Initialize Skills & Agents modules（Windows 7 上数据库不可用时会自动降级）
+      try {
+        await initializeSkillsModule()
+      } catch (e) {
+        log.error('[Skills] 初始化失败，继续以无 skills 模式运行:', e)
+      }
+      try {
+        initializeAgentsModule()
+      } catch (e) {
+        log.error('[Agents] 初始化失败，继续以无 agents 模式运行:', e)
+      }
+
       app.on('will-quit', () => {
         try {
           unregisterShortcuts()
@@ -838,13 +916,17 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
     const error = e instanceof Error ? e : new Error(String(e))
     const errorMessage = error.message || '未知错误'
     const errorStack = error.stack || ''
-    
+
     // 直接使用错误消息，因为 file-parser.ts 已经抛出了详细的错误信息
     // 格式为 "解析器名称 解析失败: 具体原因"
     let detailedReason = errorMessage
-    
+
     // 如果错误消息不够详细，添加额外的分析
-    if (!errorMessage.includes('解析失败') && !errorMessage.includes('Failed') && !errorMessage.includes('无法加载模块')) {
+    if (
+      !errorMessage.includes('解析失败') &&
+      !errorMessage.includes('Failed') &&
+      !errorMessage.includes('无法加载模块')
+    ) {
       // 检查是否是特定的库加载失败
       if (errorMessage.includes('Cannot find module') || errorMessage.includes('MODULE_NOT_FOUND')) {
         if (errorMessage.includes('officeparser')) {
@@ -866,25 +948,24 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
         detailedReason = '文件格式无效或已损坏'
       }
     }
-    
+
     // 添加更多调试信息到错误消息中（帮助用户排查问题）
     const debugInfo = `\n\n【调试信息】\n- app.getAppPath(): ${app.getAppPath()}\n- app.isPackaged: ${app.isPackaged}\n- PORTABLE_EXECUTABLE_DIR: ${process.env.PORTABLE_EXECUTABLE_DIR || '未设置'}\n- process.resourcesPath: ${process.resourcesPath}`
-    
+
     // 如果是模块加载失败，添加调试信息
     if (errorMessage.includes('无法加载模块') || errorMessage.includes('Failed to load')) {
       detailedReason = detailedReason + debugInfo
     }
-    
+
     console.error('[parseFileLocally] Error:', error.message, '\nStack:', errorStack)
-    
-    return JSON.stringify({ 
-      isSupported: false, 
+
+    return JSON.stringify({
+      isSupported: false,
       error: detailedReason,
-      rawError: errorMessage
+      rawError: errorMessage,
     })
   }
 })
-
 
 // 处理拖拽上传文件（无 file.path）：写临时文件后复用本地解析。返回 tempPath 供 PDF 预览使用。
 ipcMain.handle('parseFileByContent', async (_event, payload: { name: string; content: ArrayBuffer | Uint8Array }) => {
@@ -894,9 +975,7 @@ ipcMain.handle('parseFileByContent', async (_event, payload: { name: string; con
     // 保留原扩展名，让 parseFile 走对应的解析分支（PDF/Office/Epub 等）
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${path.basename(payload.name)}`
     const tempPath = path.join(tempDir, safeName)
-    const buffer = payload.content instanceof Uint8Array
-      ? payload.content
-      : new Uint8Array(payload.content)
+    const buffer = payload.content instanceof Uint8Array ? payload.content : new Uint8Array(payload.content)
     await fs.promises.writeFile(tempPath, buffer)
     const data = await parseFile(tempPath)
     return JSON.stringify({ text: data, isSupported: true, tempPath })
@@ -911,6 +990,66 @@ ipcMain.handle('parseFileByContent', async (_event, payload: { name: string; con
   }
 })
 
+// T26: 图片搜索图片下载 —— 主进程拉取外链 + 另存为对话框
+// （渲染进程直链下载会被跨域 / 防盗链 / Electron 忽略 download 属性影响；主进程 net.fetch 还能走用户代理配置）
+ipcMain.handle('downloadImageToFile', async (_event, payload: { url: string; filename?: string }) => {
+  try {
+    const url = String(payload?.url || '')
+    if (!/^https?:\/\//i.test(url)) {
+      return JSON.stringify({ success: false, error: '无效的图片地址' })
+    }
+    const res = await net.fetch(url)
+    if (!res.ok) {
+      const expired = res.status === 410 || res.status === 404
+      return JSON.stringify({
+        success: false,
+        error: `图片下载失败（HTTP ${res.status}）${expired ? '：临时链接已过期，请重新搜索' : ''}`,
+      })
+    }
+    const contentType = (res.headers.get('content-type') || '').split(';')[0].trim()
+    if (!contentType.startsWith('image/')) {
+      return JSON.stringify({ success: false, error: `返回内容不是图片（${contentType || 'unknown'}）` })
+    }
+    const buffer = Buffer.from(await res.arrayBuffer())
+    const rawExt = contentType.split('/')[1]?.split('+')[0] || 'png'
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt
+    const safeBase =
+      String(payload?.filename || 'image')
+        .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+        .trim()
+        .slice(0, 60) || 'image'
+    const owner = BrowserWindow.getFocusedWindow() ?? mainWindow ?? undefined
+    const dialogOptions = {
+      title: '保存图片',
+      defaultPath: path.join(app.getPath('downloads'), `${safeBase}.${ext}`),
+      filters: [
+        { name: 'Image', extensions: [ext] },
+        { name: 'All Files', extensions: ['*'] },
+      ],
+    }
+    const result = owner ? await dialog.showSaveDialog(owner, dialogOptions) : await dialog.showSaveDialog(dialogOptions)
+    if (result.canceled || !result.filePath) {
+      return JSON.stringify({ success: false, canceled: true })
+    }
+    await fs.promises.writeFile(result.filePath, new Uint8Array(buffer))
+    log.info('[downloadImageToFile] saved:', result.filePath)
+    return JSON.stringify({ success: true, path: result.filePath })
+  } catch (err: any) {
+    log.error('[downloadImageToFile] failed:', err)
+    return JSON.stringify({ success: false, error: err?.message || '图片下载失败' })
+  }
+})
+
+// T21: 读取本地文件为 base64（发送时兜底：附件只有 providerFileId 而当前模型用不了 file_id 时，渲染进程用 Kimi 平台重新抽取文本）
+ipcMain.handle('readFileBase64', async (_event, filePath: string) => {
+  try {
+    const buffer = await fs.promises.readFile(filePath)
+    return JSON.stringify({ success: true, base64: buffer.toString('base64'), size: buffer.length })
+  } catch (err: any) {
+    log.error('[readFileBase64] failed:', err)
+    return JSON.stringify({ success: false, error: err?.message || '读取文件失败' })
+  }
+})
 
 // 仅为 PDF 预览写临时文件（供已缓存文件/拖拽场景使用，不做重新解析），返回 tempPath
 ipcMain.handle('writeFileForPreview', async (_event, payload: { name: string; content: ArrayBuffer | Uint8Array }) => {
@@ -919,9 +1058,7 @@ ipcMain.handle('writeFileForPreview', async (_event, payload: { name: string; co
     await fs.promises.mkdir(tempDir, { recursive: true })
     const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${path.basename(payload.name)}`
     const tempPath = path.join(tempDir, safeName)
-    const buffer = payload.content instanceof Uint8Array
-      ? payload.content
-      : new Uint8Array(payload.content)
+    const buffer = payload.content instanceof Uint8Array ? payload.content : new Uint8Array(payload.content)
     await fs.promises.writeFile(tempPath, buffer)
     return JSON.stringify({ tempPath })
   } catch (err: any) {

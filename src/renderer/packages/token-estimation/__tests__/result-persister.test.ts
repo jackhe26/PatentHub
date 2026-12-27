@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResultPersister, resultPersister } from '../result-persister'
 import type { TaskResult } from '../types'
@@ -385,6 +386,50 @@ describe('ResultPersister', () => {
         lineCount: 50,
         byteLength: 1024,
       })
+    })
+
+    it('does not overwrite an existing positive byteLength with 0 (T21: providerFileId 附件显示 0 B)', async () => {
+      let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
+      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+        if (typeof updater === 'function') {
+          capturedUpdater = updater as (messages: unknown[]) => unknown[]
+        }
+        return mockSession
+      }) as typeof chatStore.updateMessages)
+
+      persister.addResult(
+        createAttachmentResult({
+          messageId: 'msg-1',
+          attachmentId: 'att-1',
+          attachmentType: 'file',
+          tokenizerType: 'default',
+          contentMode: 'full',
+          tokens: 0,
+          lineCount: 0,
+          byteLength: 0,
+          calculatedAt: 12345,
+        })
+      )
+      await persister.flushNow()
+
+      const messages = [
+        {
+          id: 'msg-1',
+          files: [
+            {
+              id: 'att-1',
+              tokenCountMap: {},
+              tokenCalculatedAt: {},
+              byteLength: 625769,
+              providerFileId: 'file-api-x',
+            },
+          ],
+        },
+      ]
+      const result = capturedUpdater?.(messages) as Array<{ files: Array<Record<string, unknown>> }>
+
+      expect(result?.[0]?.files?.[0]?.byteLength).toBe(625769)
+      expect(result?.[0]?.files?.[0]?.providerFileId).toBe('file-api-x')
     })
 
     it('applies link attachment updates correctly', async () => {

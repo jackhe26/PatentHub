@@ -97,6 +97,9 @@ directories:
   output: release/build
 
 extraResources:
+  # DeepSeek Chatbot 独立模块：把构建产物打进安装包（主进程按 process.resourcesPath/deepseek-chatbot 读取）
+  - from: deepseek-chatbot/dist
+    to: deepseek-chatbot
   - from: resources/babeldoc
     to: resources/babeldoc
     filter:

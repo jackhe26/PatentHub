@@ -42,6 +42,28 @@ export const SearchResultSchema = z.object({
   items: z.array(SearchResultItemSchema),
 })
 
+// T25: DeepSeek 图片搜索（text_to_image / image_to_image）结果项
+export const ImageSearchResultItemSchema = z.object({
+  title: z.string(),
+  /** 图片所在来源页 */
+  pageUrl: z.string(),
+  /** 原图临时链接（DeepSeek 图片服务，7 天有效；不可用时为 null） */
+  imageUrl: z.string().nullable().optional(),
+  /** 缩略图临时链接（7 天有效；不可用时为 null） */
+  thumbnailUrl: z.string().nullable().optional(),
+  /** 网页中最匹配图片的原图地址（可能不存在，也不保证可访问） */
+  originUrl: z.string().optional(),
+  /** 图片替代文本 */
+  alt: z.string().optional(),
+  /** 长摘要（给模型阅读，600~800 字） */
+  summary: z.string().optional(),
+  siteName: z.string().nullable().optional(),
+  siteIcon: z.string().nullable().optional(),
+  date: z.string().nullable().optional(),
+  /** 排序分数 0~3（>=1.5 为优质结果） */
+  score: z.number().optional(),
+})
+
 // Message file schemas
 export const MessageFileSchema = z.object({
   id: z.string(),
@@ -50,6 +72,12 @@ export const MessageFileSchema = z.object({
   url: z.string().optional(),
   storageKey: z.string().optional(),
   chatboxAIFileUUID: z.string().optional(),
+  /** T10: DeepSeek Files API 的 file_id（存在时说明是「模型直读」，按 document/image 块发送） */
+  providerFileId: z.string().optional(),
+  /** T10: 实际使用的解析方式（'deepseek' = 平台解析 / 'local' = 本地兜底 等） */
+  parserUsed: z.string().optional(),
+  /** T10: Files API 的 purpose（rich_layout_recognition / text_recognition / user_data） */
+  purpose: z.string().optional(),
   tokenCountMap: TokenCountMapSchema.optional().catch(undefined),
   tokenCalculatedAt: TokenCalculatedAtSchema,
   lineCount: z.number().optional(),
@@ -316,6 +344,8 @@ export const SessionThreadBriefSchema = z.object({
 // Export types inferred from schemas
 export type SearchResultItem = z.infer<typeof SearchResultItemSchema>
 export type SearchResult = z.infer<typeof SearchResultSchema>
+// T25: 图片搜索结果项
+export type ImageSearchResultItem = z.infer<typeof ImageSearchResultItemSchema>
 export type MessageFile = z.infer<typeof MessageFileSchema>
 export type MessageLink = z.infer<typeof MessageLinkSchema>
 export type MessagePicture = z.infer<typeof MessagePictureSchema>

@@ -12,14 +12,24 @@ export { ModelProviderType } from './provider'
  * - local: Local parsing using built-in libraries (desktop default)
  * - chatbox-ai: Chatbox cloud parsing service (requires login, consumes compute points)
  * - mineru: Third-party MinerU parsing service (desktop only)
+ * - deepseek: T10 DeepSeek 平台文件解析（Files API 上传 → document 块直读）；失败自动本地兜底
+ * - kimi: T20 Kimi 平台文件解析（file-extract 抽取 Markdown 文本）；失败自动本地兜底
+ * - chatbox-ai: T23 起聊天文档解析不再提供该选项（旧配置自动回落 local）；
+ *   该类型仍保留，供知识库文档解析（KnowledgeBaseForm / main/knowledge-base/parsers）与历史数据使用
  */
-export type DocumentParserType = 'none' | 'local' | 'chatbox-ai' | 'mineru'
+export type DocumentParserType = 'none' | 'local' | 'chatbox-ai' | 'mineru' | 'deepseek' | 'kimi'
 
 export const DocumentParserConfigSchema = z.object({
-  type: z.enum(['none', 'local', 'chatbox-ai', 'mineru']),
+  type: z.enum(['none', 'local', 'chatbox-ai', 'mineru', 'deepseek', 'kimi']),
   mineru: z
     .object({
       apiToken: z.string(),
+    })
+    .optional(),
+  deepseek: z
+    .object({
+      /** true = 只要文字（text_recognition，省 token）；false/缺省 = 图文混排（rich_layout_recognition） */
+      textOnly: z.boolean().optional(),
     })
     .optional(),
 })
@@ -197,14 +207,42 @@ const ShortcutSettingSchema = z.object({
   inputBoxSendMessageWithoutResponse: ShortcutSendValueSchema,
 })
 
+// ===== Web Search Agents（T1 起引入，见 docs/搜索编排.md） =====
+
+/** 单个搜索 agent 的持久化配置：启用开关 + API Key + 各自的可选项 */
+export const WebSearchAgentConfigSchema = z.object({
+  enabled: z.boolean().optional().catch(undefined),
+  apiKey: z.string().optional().catch(undefined),
+  options: z.record(z.string(), z.unknown()).optional().catch(undefined),
+})
+
+export type WebSearchAgentConfig = z.infer<typeof WebSearchAgentConfigSchema>
+
+/** 搜索编排模式：economy = 只用免费项 / standard = 按 order 顺序升级 / quality = 多源并行 */
+export const WebSearchModeSchema = z.enum(['economy', 'standard', 'quality'])
+
+export type WebSearchMode = z.infer<typeof WebSearchModeSchema>
+
 const ExtensionSettingsSchema = z.object({
   webSearch: z.object({
-    provider: z.enum(['bing', 'tavily', 'baidu']),
+    /** 旧字段：当前生效的搜索提供方；T1 起由 agents + order 推导并保持同步（兼容旧代码/旧数据） */
+    provider: z.enum(['bing', 'tavily', 'baidu']).catch('bing'),
     tavilyApiKey: z.string().optional(),
     tavilySearchDepth: z.string().optional(),
     tavilyMaxResults: z.number().optional(),
     tavilyTimeRange: z.string().optional(),
     tavilyIncludeRawContent: z.string().optional(),
+    // ↓ T1 新增：搜索 Agents 配置（旧字段仍生效，后续编排器优先读这三项）
+    mode: WebSearchModeSchema.optional().catch(undefined),
+    /**
+     * 用户显式指定的「默认搜索引擎」（agent id）。
+     * 缺省/'auto' = 按 order 优先级取第一个「已启用且可用」的引擎（DeepSeek → Kimi → 元宝 → Bing/Baidu → ...）
+     */
+    defaultAgentId: z.string().optional().catch(undefined),
+    /** 搜索 agent 的尝试顺序/优先级（agent id 列表；固定以 SEARCH_AGENT_PRIORITY_ORDER 为基准） */
+    order: z.array(z.string()).optional().catch(undefined),
+    /** 各 agent 的配置，key 为 agent id */
+    agents: z.record(z.string(), WebSearchAgentConfigSchema).optional().catch(undefined),
   }),
   knowledgeBase: z
     .object({

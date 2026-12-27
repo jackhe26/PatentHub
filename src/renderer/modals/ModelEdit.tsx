@@ -8,6 +8,7 @@ import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { detectModelInfo } from '@/utils/model-capabilities'
 import { type ModelTestState, testModelCapabilities } from '@/utils/model-tester'
 
 const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; providerId?: string }) => {
@@ -25,6 +26,9 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   const [testState, setTestState] = useState<ModelTestState>({
     testing: false,
   })
+  // T24: 自动识别能力（视觉 / 推理 / 工具使用）——用户手动改过之后不再自动覆盖
+  const [capsTouched, setCapsTouched] = useState(false)
+  const [autoDetectHint, setAutoDetectHint] = useState<string | null>(null)
 
   const typeOptions = [
     { value: 'chat', label: t('Chat')?.toString() ?? 'Chat' },
@@ -40,7 +44,51 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
     setContextWindow(props.model?.contextWindow)
     setMaxOutput(props.model?.maxOutput)
     setTestState({ testing: false })
+    setCapsTouched(false)
+    setAutoDetectHint(null)
   }, [props])
+
+  // T24: 打开弹窗 / 填写 Model ID 后，自动识别能力（models.dev + 模型名启发式）并勾选
+  //  - 用户手动勾选过（capsTouched）或模型已保存了能力 → 不再自动改
+  useEffect(() => {
+    if (capsTouched) return
+    if (props.model?.capabilities?.length) return
+    if (type !== 'chat') return
+    const id = modelId.trim()
+    if (!id) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const detected = await detectModelInfo(id)
+        if (cancelled) return
+        const capLabelMap: Record<string, string> = {
+          vision: t('Vision'),
+          reasoning: t('Reasoning'),
+          tool_use: t('Tool use'),
+        }
+        const labels: string[] = []
+        if (detected.capabilities.length > 0) {
+          setCapabilities((prev) => Array.from(new Set([...(prev || []), ...detected.capabilities])))
+          labels.push(...detected.capabilities.map((c) => capLabelMap[c] || c))
+        }
+        if (detected.contextWindow) {
+          setContextWindow((prev) => prev ?? detected.contextWindow)
+        }
+        if (detected.maxOutput) {
+          setMaxOutput((prev) => prev ?? detected.maxOutput)
+        }
+        if (labels.length > 0) {
+          setAutoDetectHint(labels.join(' / '))
+        }
+      } catch {
+        // 识别失败忽略（用户仍可手动勾选）
+      }
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [modelId, type, capsTouched, props.model])
 
   const handleTestModel = async () => {
     if (!modelId || !props.providerId) return
@@ -146,6 +194,7 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
                 label={t('Vision')}
                 checked={capabilities?.includes('vision')}
                 onChange={(e) => {
+                  setCapsTouched(true)
                   const checked = e.currentTarget.checked
                   if (checked) {
                     setCapabilities([...(capabilities || []), 'vision'])
@@ -159,6 +208,7 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
                 label={t('Reasoning')}
                 checked={capabilities?.includes('reasoning')}
                 onChange={(e) => {
+                  setCapsTouched(true)
                   const checked = e.currentTarget.checked
                   if (checked) {
                     setCapabilities([...(capabilities || []), 'reasoning'])
@@ -172,6 +222,7 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
                 label={t('Tool use')}
                 checked={capabilities?.includes('tool_use')}
                 onChange={(e) => {
+                  setCapsTouched(true)
                   const checked = e.currentTarget.checked
                   if (checked) {
                     setCapabilities([...(capabilities || []), 'tool_use'])
@@ -181,6 +232,12 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
                 }}
               />
             </Flex>
+            {/* T24: 自动识别结果提示 */}
+            {autoDetectHint && (
+              <Text size="xs" c="chatbox-gray">
+                已根据模型信息自动勾选：{autoDetectHint}（可手动调整）
+              </Text>
+            )}
           </Stack>
         )}
 

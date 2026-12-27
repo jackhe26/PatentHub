@@ -9,19 +9,56 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { createClient, type Client } from '@libsql/client'
+import type { Client } from '@libsql/client'
 import { app } from 'electron'
 
 let db: Client | null = null
+let dbLoadError: string | null = null
+
+/** 本地数据库是否可用（Windows 7 上 libsql 原生绑定可能加载失败）。 */
+export function isSkillsDbAvailable(): boolean {
+  return db !== null
+}
+
+/** 最近一次初始化失败的原始错误信息（诊断用）。 */
+export function getSkillsDbError(): string | null {
+  return dbLoadError
+}
 
 export function getDatabase(): Client {
   if (!db) {
-    throw new Error('Skills database not initialized')
+    throw new Error(
+      dbLoadError ? `本地数据库不可用：${dbLoadError}` : 'Skills database not initialized'
+    )
   }
   return db
 }
 
-export async function initializeDatabase(): Promise<Client> {
+/**
+ * 初始化 skills/agents 数据库。
+ *
+ * 注意：这里刻意**不在模块顶层** import @libsql/client。
+ * libsql 的原生绑定（index.node）静态依赖 api-ms-win-core-synch-l1-2-0.dll，
+ * 而该 DLL 只在 Windows 8+ 才存在。若顶层 import，Windows 7 上主进程会在
+ * 启动阶段直接崩溃（窗口都出不来）。改为按需 require 后，即使原生绑定不可用，
+ * 对话 / PDF / Office 解析等基础功能仍然可用。
+ */
+export async function initializeDatabase(): Promise<Client | null> {
+  if (db) return db
+  try {
+    return await openDatabase()
+  } catch (err) {
+    dbLoadError = err instanceof Error ? err.message : String(err)
+    db = null
+    console.error('[Skills] 本地数据库不可用（skills/agents 功能将禁用）:', err)
+    return null
+  }
+}
+
+async function openDatabase(): Promise<Client> {
+  // 延迟加载：原因见 initializeDatabase() 的注释
+  const { createClient } = require('@libsql/client') as typeof import('@libsql/client')
+
   const dbPath = path.join(app.getPath('userData'), 'databases', 'agents_skills.db')
   const dbDir = path.dirname(dbPath)
 

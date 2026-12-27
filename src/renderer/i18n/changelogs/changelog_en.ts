@@ -1,4 +1,19 @@
 const changelog = `
+## v1.5.0 - 2026.12.27
+1. Added the standalone DeepSeek Chatbot module: embedded in the main window (custom-protocol iframe + sidebar conversation list sync), DeepSeek-style UI, thinking/search/browsing timeline, inline citations + search results panel, file/image uploads (including local WPS parsing)
+2. Added Copilots: type / to open the copilot picker (index/Chinese/pinyin matching), prompts injected via system, one-shot by default with optional pin-for-conversation
+3. Added text-to-speech (read aloud): read-aloud button on assistant messages, DeepSeek TTS (/v1/tools/tts) streamed PCM playback, Stella (female) / Tide (male) voices and automatic chunking for long answers
+4. Added search settings page and multiple search engines: DeepSeek / Kimi / Tencent Yuanbao / Bing / Baidu / Tavily, with the actual engine shown on search cards
+5. DeepSeek deep integration: Files document reading plus server-side web search / deep thinking search / read link (Anthropic-compatible protocol)
+6. Kimi web search (Responses API with search sources) and Kimi file parsing (file-extract)
+7. Automatic model capability detection (models.dev + heuristics); adding/editing models auto-checks vision/reasoning/tool capabilities and fills context windows
+8. Added DeepSeek image search (text-to-image / image-to-image), image preview and download
+9. Added local WPS/legacy Office parsing, PDF OCR (myOCR) and MinerU parsing, with parser labels on attachments
+10. Fixed DeepSeek deep search timeline grouping: match batched/out-of-order results by tool_use_id, render open_page as browsing steps, and align panel results with row counts
+11. Fixed chat images not being sent: deepseek-flash image messages now use Anthropic base64 image blocks, with generic dropped-image detection and OCR fallback
+12. Fixed link input parsing failures: platform headers for the free fetch proxy, bot-check page detection, Kimi fetch fallback, and failed links no longer block sending
+13. Added unit tests covering search/parsing/model capabilities/images/links/copilots/TTS and more
+
 ## v1.4.6 - 2026.10.25
 1. Added the "Science Explainer" (科普大白) copilot: rewrites each claim into a plain-language three-column table (original / analogy / summary), then outputs an R1–R12 verification report and a one-sentence overview; it sits second and supports /2, /kpdb and /科普 slash shortcuts
 2. Renumbered the built-in copilots: Science Explainer is 02 and the previous 02–09 shift to 03–10, keeping display order, slash index and IDs in sync

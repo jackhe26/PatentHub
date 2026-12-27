@@ -37,7 +37,9 @@ function applyAttachmentUpdate<T extends MessageFile | MessageLink>(attachment: 
       ...update.tokenCalculatedAt,
     },
     lineCount: update.lineCount ?? attachment.lineCount,
-    byteLength: update.byteLength ?? attachment.byteLength,
+    // T21: 平台解析（providerFileId）附件的文本为空，token 估算会算出 byteLength=0；
+    // 不能用 0 覆盖附件已有的大小，否则附件卡片会显示 "0 B"
+    byteLength: update.byteLength && update.byteLength > 0 ? update.byteLength : (attachment.byteLength ?? update.byteLength),
   }
 }
 

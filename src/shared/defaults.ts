@@ -1,6 +1,28 @@
 import { v4 as uuidv4 } from 'uuid'
 import { type Config, ModelProviderEnum, type SessionSettings, type Settings, Theme } from './types'
 
+/**
+ * 搜索 Agent 优先级（规划顺序，见 docs/搜索编排.md）
+ *
+ * 顺序：DeepSeek → Kimi → 元宝 → Bing / Baidu（免费）→ TinyFish / Exa / Parallel / Octen / Perplexity → Tavily
+ * 说明：
+ *   - 尚未注册/尚未配置 Key 的 agent 会被自动跳过（不会阻塞默认选择）
+ *   - 新接入 agent 只要注册进 `src/renderer/packages/web-search/agents.ts` 的 SEARCH_AGENTS 并启用，就会按本顺序自动插位
+ */
+export const SEARCH_AGENT_PRIORITY_ORDER = [
+  'deepseek',
+  'kimi',
+  'yuanbao',
+  'bing',
+  'baidu',
+  'tinyfish',
+  'exa',
+  'parallel',
+  'octen',
+  'perplexity',
+  'tavily',
+] as const
+
 export function settings(): Settings {
   return {
     // aiProvider: ModelProviderEnum.OpenAI,
@@ -120,8 +142,16 @@ export function settings(): Settings {
     },
     extension: {
       webSearch: {
-        provider: 'baidu',
+        // 工作默认：Bing 免费（见 docs/搜索编排.md）
+        provider: 'bing',
         tavilyApiKey: '',
+        mode: 'standard',
+        order: [...SEARCH_AGENT_PRIORITY_ORDER],
+        agents: {
+          bing: { enabled: true },
+          baidu: { enabled: false },
+          tavily: { enabled: false, apiKey: '' },
+        },
       },
       knowledgeBase: {
         models: {

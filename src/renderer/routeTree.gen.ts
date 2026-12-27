@@ -11,6 +11,7 @@
 // Import Routes
 
 import { Route as rootRoute } from './routes/__root'
+import { Route as DeepseekChatbotImport } from './routes/deepseek-chatbot'
 import { Route as CopilotsImport } from './routes/copilots'
 import { Route as AboutImport } from './routes/about'
 import { Route as SettingsRouteImport } from './routes/settings/route'
@@ -40,6 +41,12 @@ import { Route as SettingsProviderProviderIdImport } from './routes/settings/pro
 import { Route as SettingsProviderChatboxAiIndexImport } from './routes/settings/provider/chatbox-ai/index'
 
 // Create/Update Routes
+
+const DeepseekChatbotRoute = DeepseekChatbotImport.update({
+  id: '/deepseek-chatbot',
+  path: '/deepseek-chatbot',
+  getParentRoute: () => rootRoute,
+} as any)
 
 const CopilotsRoute = CopilotsImport.update({
   id: '/copilots',
@@ -243,6 +250,13 @@ declare module '@tanstack/react-router' {
       path: '/copilots'
       fullPath: '/copilots'
       preLoaderRoute: typeof CopilotsImport
+      parentRoute: typeof rootRoute
+    }
+    '/deepseek-chatbot': {
+      id: '/deepseek-chatbot'
+      path: '/deepseek-chatbot'
+      fullPath: '/deepseek-chatbot'
+      preLoaderRoute: typeof DeepseekChatbotImport
       parentRoute: typeof rootRoute
     }
     '/settings/provider': {
@@ -479,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/copilots': typeof CopilotsRoute
+  '/deepseek-chatbot': typeof DeepseekChatbotRoute
   '/settings/provider': typeof SettingsProviderRouteRouteWithChildren
   '/dev/context-generator': typeof DevContextGeneratorRoute
   '/dev/css-var': typeof DevCssVarRoute
@@ -507,6 +522,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/copilots': typeof CopilotsRoute
+  '/deepseek-chatbot': typeof DeepseekChatbotRoute
   '/dev/context-generator': typeof DevContextGeneratorRoute
   '/dev/css-var': typeof DevCssVarRoute
   '/dev/model-selector': typeof DevModelSelectorRoute
@@ -537,6 +553,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/copilots': typeof CopilotsRoute
+  '/deepseek-chatbot': typeof DeepseekChatbotRoute
   '/settings/provider': typeof SettingsProviderRouteRouteWithChildren
   '/dev/context-generator': typeof DevContextGeneratorRoute
   '/dev/css-var': typeof DevCssVarRoute
@@ -569,6 +586,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/about'
     | '/copilots'
+    | '/deepseek-chatbot'
     | '/settings/provider'
     | '/dev/context-generator'
     | '/dev/css-var'
@@ -596,6 +614,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/copilots'
+    | '/deepseek-chatbot'
     | '/dev/context-generator'
     | '/dev/css-var'
     | '/dev/model-selector'
@@ -624,6 +643,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/about'
     | '/copilots'
+    | '/deepseek-chatbot'
     | '/settings/provider'
     | '/dev/context-generator'
     | '/dev/css-var'
@@ -655,6 +675,7 @@ export interface RootRouteChildren {
   SettingsRouteRoute: typeof SettingsRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   CopilotsRoute: typeof CopilotsRoute
+  DeepseekChatbotRoute: typeof DeepseekChatbotRoute
   SessionSessionIdRoute: typeof SessionSessionIdRoute
   ImageCreatorIndexRoute: typeof ImageCreatorIndexRoute
   PdfTranslateIndexRoute: typeof PdfTranslateIndexRoute
@@ -666,6 +687,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRouteRoute: SettingsRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   CopilotsRoute: CopilotsRoute,
+  DeepseekChatbotRoute: DeepseekChatbotRoute,
   SessionSessionIdRoute: SessionSessionIdRoute,
   ImageCreatorIndexRoute: ImageCreatorIndexRoute,
   PdfTranslateIndexRoute: PdfTranslateIndexRoute,
@@ -686,6 +708,7 @@ export const routeTree = rootRoute
         "/settings",
         "/about",
         "/copilots",
+        "/deepseek-chatbot",
         "/session/$sessionId",
         "/image-creator/",
         "/pdf-translate/"
@@ -725,6 +748,9 @@ export const routeTree = rootRoute
     },
     "/copilots": {
       "filePath": "copilots.tsx"
+    },
+    "/deepseek-chatbot": {
+      "filePath": "deepseek-chatbot.tsx"
     },
     "/settings/provider": {
       "filePath": "settings/provider/route.tsx",

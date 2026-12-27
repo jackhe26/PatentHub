@@ -7,6 +7,7 @@ node_modules/
 dist/
 out/
 release/build/
+release/build-win7*/
 *.egg-info/
 
 # IDE
@@ -54,3 +55,8 @@ android/app/build/
 android/build/
 android/local.properties
 *.keystore
+
+# Large archive docs (not for git)
+docs/PatentHub20261025.rar
+docs/PatentHub20261025/
+

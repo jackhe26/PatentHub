@@ -62,7 +62,7 @@ export const settingsStore = createStore<Settings & Action>()(
           },
           removeItem: async (name) => await storage.removeItem(name),
         })),
-        version: 2,
+        version: 4,
         partialize: (state) => {
           try {
             return SettingsSchema.parse(state)
@@ -101,6 +101,52 @@ export const settingsStore = createStore<Settings & Action>()(
             }
           }
 
+          // T23: Chatbox AI 文档解析已移除（聊天里用不到了）→ 旧配置回落本地解析
+          // 注意：知识库的 chatbox-ai 解析器（KnowledgeBaseForm / main/knowledge-base/parsers）不受影响
+          if ((settings.extension?.documentParser?.type as string) === 'chatbox-ai') {
+            settings.extension = {
+              ...settings.extension,
+              documentParser: { ...settings.extension?.documentParser, type: 'local' },
+            }
+          }
+
+          // T1: webSearch 迁移（旧的 provider 单选 → agents + order + mode）
+          // 既有用户的 provider 选择会被保留；新用户走 defaults（Bing 免费为默认）。
+          // 见 docs/搜索编排.md
+          const ws = settings.extension?.webSearch
+          if (ws) {
+            const persistedWs = (persisted as any)?.extension?.webSearch
+            const legacyProvider = ['bing', 'baidu', 'tavily'].includes(persistedWs?.provider)
+              ? persistedWs.provider
+              : ws.provider || 'bing'
+            const defaultOrder: string[] = [...defaults.SEARCH_AGENT_PRIORITY_ORDER]
+            const agentsFromLegacy: Record<string, any> = {
+              bing: { enabled: legacyProvider === 'bing' },
+              baidu: { enabled: legacyProvider === 'baidu' },
+              tavily: {
+                enabled: legacyProvider === 'tavily',
+                apiKey: ws.tavilyApiKey || '',
+                options: {
+                  searchDepth: ws.tavilySearchDepth,
+                  maxResults: ws.tavilyMaxResults,
+                  timeRange: ws.tavilyTimeRange,
+                  includeRawContent: ws.tavilyIncludeRawContent,
+                },
+              },
+            }
+            const persistedAgents =
+              persistedWs?.agents && typeof persistedWs.agents === 'object' ? persistedWs.agents : null
+            ws.agents = persistedAgents ? { ...agentsFromLegacy, ...persistedAgents } : agentsFromLegacy
+            // 顺序：以规划优先级为准（DeepSeek → Kimi → 元宝 → Bing/Baidu → ...），
+            // 用户自定义里多出来的 id 追加在后面
+            const persistedOrder: string[] = Array.isArray(persistedWs?.order) ? persistedWs.order : []
+            const extraOrderIds = persistedOrder.filter((id) => !defaultOrder.includes(id))
+            ws.order = [...defaultOrder, ...extraOrderIds]
+            ws.mode = persistedWs?.mode || 'standard'
+            const firstEnabled = ws.order.find((id: string) => ws.agents?.[id]?.enabled)
+            ws.provider = ['bing', 'baidu', 'tavily'].includes(firstEnabled) ? firstEnabled : legacyProvider
+          }
+
           return SettingsSchema.parse(settings)
         },
         skipHydration: true,
@@ -108,6 +154,32 @@ export const settingsStore = createStore<Settings & Action>()(
     )
   )
 )
+
+/**
+ * T1: 幂等归一化 webSearch.order
+ *
+ * - order 始终为「规划优先级（SEARCH_AGENT_PRIORITY_ORDER）+ 用户额外 id」
+ * - 这样 T3~T9 新注册 agent 后无需改数据就会自动按优先级插位（DeepSeek → Kimi → 元宝 → Bing/Baidu → ...）
+ * - 每次 hydration 后执行一次；没有变化则不写回
+ */
+function normalizeWebSearchOrder(): void {
+  const state = settingsStore.getState()
+  const ws = state.extension?.webSearch
+  if (!ws) {
+    return
+  }
+  const priority: readonly string[] = defaults.SEARCH_AGENT_PRIORITY_ORDER
+  const order: string[] = Array.isArray(ws.order) ? ws.order : []
+  const extraIds = order.filter((id) => !priority.includes(id))
+  const expectedOrder = [...priority, ...extraIds]
+  const sameOrder = order.length === expectedOrder.length && order.every((id, index) => id === expectedOrder[index])
+  if (sameOrder) {
+    return
+  }
+  state.setSettings({
+    extension: { ...state.extension, webSearch: { ...ws, order: expectedOrder } },
+  })
+}
 
 let _initSettingsStorePromise: Promise<Settings> | undefined
 export const initSettingsStore = async () => {
@@ -120,8 +192,9 @@ export const initSettingsStore = async () => {
         if (providersCount === 0) {
           log.info(`[CONFIG_DEBUG] onFinishHydration: providersCount=0`)
         }
+        normalizeWebSearchOrder()
         unsub()
-        resolve(val)
+        resolve(settingsStore.getState())
       })
       settingsStore.persist.rehydrate()
     })

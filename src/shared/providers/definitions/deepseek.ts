@@ -12,6 +12,12 @@ export const deepseekProvider = defineProvider({
   defaultSettings: {
     models: [
       {
+        modelId: 'deepseek-flash',
+        contextWindow: 1_000_000,
+        maxOutput: 384_000,
+        capabilities: ['vision', 'reasoning', 'tool_use'],
+      },
+      {
         modelId: 'deepseek-chat',
         contextWindow: 128_000,
         capabilities: ['tool_use'],

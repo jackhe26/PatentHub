@@ -1,0 +1,4 @@
+LIBRARY uenvshim
+EXPORTS
+    CreateAppContainerProfile
+    DeriveAppContainerSidFromAppContainerName

@@ -1,0 +1,10 @@
+LIBRARY k32shim
+EXPORTS
+    DiscardVirtualMemory
+    PrefetchVirtualMemory
+    GetPackageFamilyName
+    SetProcessMitigationPolicy
+    GetProcessMitigationPolicy
+    SetDefaultDllDirectories
+    SetProcessInformation
+    SetThreadInformation

@@ -1,6 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { Tooltip, Typography } from '@mui/material'
 import { ChatboxAIAPIError } from '@shared/models/errors'
+import { getParserLabel } from '@shared/utils/parser-label'
 import { AlertCircle, CheckCircle, Eye, Link, Link2, Loader2, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import MiniButton from '../common/MiniButton'
@@ -17,7 +18,9 @@ function getTranslatedErrorMessage(errorCode: string | undefined, t: (key: strin
     // 移除 HTML/JSX 标签，只保留纯文本
     return translated.replace(/<[^>]*>/g, '')
   }
-  return t('Processing failed')
+  // 非标准错误码（例如链接解析失败的具体原因）直接展示原文，避免只显示笼统的「处理失败」
+  const raw = errorCode.trim()
+  return raw || t('Processing failed')
 }
 
 export function ImageMiniCard(props: { storageKey: string; onDelete: () => void }) {
@@ -51,8 +54,10 @@ export function FileMiniCard(props: {
   status?: 'processing' | 'completed' | 'error'
   errorMessage?: string
   onErrorClick?: () => void
+  /** T22: 解析方式（deepseek / kimi / local ...），卡片右下角显示小标签 */
+  parserUsed?: string
 }) {
-  const { name, onDelete, status, errorMessage, onErrorClick } = props
+  const { name, onDelete, status, errorMessage, onErrorClick, parserUsed } = props
   const { t } = useTranslation()
 
   const handleClick = () => {
@@ -63,6 +68,11 @@ export function FileMiniCard(props: {
 
   // 获取翻译后的错误消息
   const translatedError = getTranslatedErrorMessage(errorMessage, t)
+  // T22: 解析方式标签（tooltip / 右下角小标签）
+  const parserLabel = getParserLabel(parserUsed)
+  const tooltipTitle =
+    status === 'error' && translatedError ? translatedError : parserLabel ? `${name} · ${parserLabel}` : name
+
 
   return (
     <div
@@ -72,7 +82,7 @@ export function FileMiniCard(props: {
                                 group/file-mini-card relative"
       onClick={handleClick}
     >
-      <Tooltip title={status === 'error' && translatedError ? translatedError : name}>
+      <Tooltip title={tooltipTitle}>
         <div className="flex flex-col justify-center items-center">
           <FileIcon filename={name} className="w-8 h-8 text-black" />
           <Typography className="w-20 pt-1 text-black text-center" noWrap sx={{ fontSize: '12px' }}>
@@ -88,6 +98,14 @@ export function FileMiniCard(props: {
           {status === 'completed' && <CheckCircle size="16" className="text-green-500" />}
           {status === 'error' && <AlertCircle size="16" className="text-red-500" />}
         </div>
+      )}
+
+
+      {/* T22: 解析方式标签（解析完成后显示，让用户知道用的是哪个解析器） */}
+      {status === 'completed' && parserLabel && (
+        <span className="absolute bottom-1 right-1 max-w-[84px] truncate rounded bg-gray-100 px-1 text-[9px] leading-tight text-gray-600">
+          {parserLabel}
+        </span>
       )}
 
       {onDelete && (
@@ -124,8 +142,10 @@ export function MessageAttachment(props: {
   storageKey?: string
   fileType?: string
   byteLength?: number
+  /** T22: 解析方式（deepseek / kimi / local ...），显示在副标题 */
+  parserUsed?: string
 }) {
-  const { label, filename, url, storageKey, fileType, byteLength } = props
+  const { label, filename, url, storageKey, fileType, byteLength, parserUsed } = props
   const { t } = useTranslation()
 
   const handleClick = async () => {
@@ -146,10 +166,20 @@ export function MessageAttachment(props: {
   const isClickable = !!storageKey
   const typeLabel = filename ? getFileTypeLabel(filename, fileType) : ''
   const sizeLabel = formatFileSize(byteLength)
-  const subtitle = [typeLabel, sizeLabel].filter(Boolean).join(' · ')
+  const parserLabel = getParserLabel(parserUsed)
+  // T22: 副标题显示「类型 · 大小 · 解析方式」，让用户知道这份附件是怎么解析的
+  const subtitle = [typeLabel, sizeLabel, parserLabel].filter(Boolean).join(' · ')
 
   return (
-    <Tooltip title={isClickable ? t('Click to view parsed content') : label}>
+    <Tooltip
+      title={
+        isClickable
+          ? parserLabel
+            ? `${t('Click to view parsed content')} · ${parserLabel}`
+            : t('Click to view parsed content')
+          : label
+      }
+    >
       <div
         className={`flex items-center gap-2 px-2 py-1.5 min-w-0
             rounded-md

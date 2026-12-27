@@ -20,7 +20,7 @@
   <a href="#"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" /></a>
   <a href="#"><img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white" /></a>
   <a href="#"><img alt="License" src="https://img.shields.io/badge/License-GPLv3-green?style=flat-square" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/Version-1.4.6-blue?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/Version-1.5.0-blue?style=flat-square" />
 </p>
 
 <p align="center">
@@ -51,14 +51,14 @@ PatentHub 是一款基于 AI 大语言模型的桌面/移动应用程序，专�
 
 | 平台 | 安装包 | 说明 |
 |------|--------|------|
-| <img src="https://img.icons8.com/color/24/windows-10.png" width="20"/> **Windows** | [📥 下载 Setup.exe](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-Setup.exe) | 安装版，支持自定义安装目录 |
-| <img src="https://img.icons8.com/color/24/windows-10.png" width="20"/> **Windows (便携版)** | [📥 下载 Portable.exe](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-Portable.exe) | 免安装，即开即用 |
-| <img src="https://img.icons8.com/mac-os/24/mac-os.png" width="20"/> **macOS (Intel)** | [📥 下载 .dmg](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6.dmg) | 适用于 Intel 芯片 Mac |
-| <img src="https://img.icons8.com/mac-os/24/mac-os.png" width="20"/> **macOS (Apple Silicon)** | [📥 下载 .dmg](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-arm64.dmg) | 适用于 M1/M2/M3/M4 芯片 Mac |
-| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (AppImage, x64)** | [📥 下载 .AppImage](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-x64.AppImage) | 通用 Linux 格式 (x64) |
-| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (AppImage, arm64)** | [📥 下载 .AppImage](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-arm64.AppImage) | 通用 Linux 格式 (arm64) |
-| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (deb, x64)** | [📥 下载 .deb](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-amd64.deb) | Debian/Ubuntu 系 (x64) |
-| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (deb, arm64)** | [📥 下载 .deb](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.4.6-arm64.deb) | Debian/Ubuntu 系 (arm64) |
+| <img src="https://img.icons8.com/color/24/windows-10.png" width="20"/> **Windows** | [📥 下载 Setup.exe](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-Setup.exe) | 安装版，支持自定义安装目录 |
+| <img src="https://img.icons8.com/color/24/windows-10.png" width="20"/> **Windows (便携版)** | [📥 下载 Portable.exe](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-Portable.exe) | 免安装，即开即用 |
+| <img src="https://img.icons8.com/mac-os/24/mac-os.png" width="20"/> **macOS (Intel)** | [📥 下载 .dmg](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0.dmg) | 适用于 Intel 芯片 Mac |
+| <img src="https://img.icons8.com/mac-os/24/mac-os.png" width="20"/> **macOS (Apple Silicon)** | [📥 下载 .dmg](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-arm64.dmg) | 适用于 M1/M2/M3/M4 芯片 Mac |
+| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (AppImage, x64)** | [📥 下载 .AppImage](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-x86_64.AppImage) | 通用 Linux 格式 (x64) |
+| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (AppImage, arm64)** | [📥 下载 .AppImage](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-arm64.AppImage) | 通用 Linux 格式 (arm64) |
+| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (deb, x64)** | [📥 下载 .deb](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-amd64.deb) | Debian/Ubuntu 系 (x64) |
+| <img src="https://img.icons8.com/color/24/linux--v1.png" width="20"/> **Linux (deb, arm64)** | [📥 下载 .deb](https://github.com/jackhe26/PatentHub/releases/latest/download/PatentHub-1.5.0-arm64.deb) | Debian/Ubuntu 系 (arm64) |
 
 ### 📱 Mobile 版本
 
@@ -84,6 +84,12 @@ PatentHub 是一款基于 AI 大语言模型的桌面/移动应用程序，专�
 - **移动端**：Capacitor (Android)
 
 ## 开发
+
+> ⚠️ **工作版本基线（2026-12-26 起）**
+> - 当前唯一开发目标：**Windows 11 / macOS / Linux**，运行时 **Electron 26.6.x**。
+> - **Windows 7 专用包（Electron 22）已暂停**，相关脚本默认拦截（`pnpm run package:win7` 不会执行）。
+> - 若 `pnpm start` 提示 Electron 运行时与工作版本不一致 → 执行 `pnpm install` 恢复。
+> - 详见 [`docs/开发基线-工作版本.md`](./docs/开发基线-工作版本.md)。
 
 ### 环境要求
 
@@ -186,6 +192,17 @@ PatentHub/
 ```
 
 ## 更新日志
+
+### v1.5.0 (2026-12-27)
+
+- ✨ **新增 DeepSeek Chatbot 独立对话模块**：独立 Vite + React 模块嵌入主窗口（`patenthub-chatbot://` iframe + 侧栏「对话」列表联动：新对话 / 切换 / 删除），DeepSeek 风格界面、流式「已思考」时间线（搜索 / 浏览步骤）、行内引用角标 + 右侧搜索结果面板、文件 / 图片上传（Files API、WPS 本地解析）
+- ✨ **审查搭档（Copilots）**：模块内 `/` 唤起搭档面板（序号 / 中文 / 拼音首字母过滤），`system` 注入提示词，默认「一条一用」、可「保持到会话结束」；嵌入时同步主应用「我的搭档」（含自定义）
+- ✨ **语音合成（朗读回答）**：assistant 消息底部「朗读」按钮，调用 DeepSeek TTS（`/v1/tools/tts`，PCM 流式播放）、海星（女声）/ 暗潮（男声）音色可选、长文本自动分块续播
+- ✨ **搜索 / 文件解析 / 图片搜索增强（T0–T27）**：搜索设置页 + 多引擎（DeepSeek / Kimi / 腾讯元宝 / Bing / 百度 / Tavily）；`deepseek-flash` Files 文档直读 + 服务端联网 / 阅读链接（Anthropic 兼容协议）；Kimi 联网（Responses API）；模型能力自动识别（models.dev + 启发式）；DeepSeek 图片搜索（以文搜图 / 以图搜图 / 下载）；WPS / 旧版 Office / PDF OCR / MinerU 解析与解析方式标签；搜索卡片显示实际引擎
+- 🐛 **修复 DeepSeek 深度搜索时间线分组**：按 `tool_use_id` 配对批量 / 乱序结果，`open_page` 显示为「浏览 N 个页面」，时间线行内数量与右栏搜索结果一致
+- 🐛 **修复聊天图片发不出去（模型说「没收到图片」）**：`@ai-sdk/deepseek` 会静默丢弃 image part；`deepseek-flash` 含图消息改走 Anthropic base64 图片块，并增加通用「丢图检测 + OCR 自动兜底」
+- 🐛 **修复链接输入解析失败**：免费抓取向 `cors-proxy` 补平台头、识别人机验证页、Kimi 抓取兜底；链接解析失败不再阻塞发送
+- 🔧 其他：审查搭档 / 斜杠命令体验修复、Win7 构建门禁与运行时检查、单测补齐；发布说明见 `docs/releases/v1.5.0.md`
 
 ### v1.4.6 (2026-10-25)
 

@@ -10,6 +10,7 @@ import {
 import { createMessage, type Message, ModelProviderEnum } from '@shared/types'
 import { countMessageWords } from '@shared/utils/message'
 import { createModelDependencies } from '@/adapters'
+import { runDirectImageSearchForMessage } from '@/packages/image-search/direct'
 import { runCompactionWithUIState } from '@/packages/context-management'
 import { getModelDisplayName } from '@/packages/model-setting-utils'
 import { estimateTokensFromMessages } from '@/packages/token'
@@ -233,6 +234,30 @@ export async function submitNewUserMessage(
   }
   // 根据需要，生成这条回复消息
   if (needGenerating) {
+    // T25: 会话开启「图片搜索」模式 → 直接把用户输入当图片搜索请求（不经过模型决策），结果写进助手消息
+    if (uiStore.getState().sessionImageSearchMap[sessionId]) {
+      const outcome = await runDirectImageSearchForMessage(newUserMsg)
+      if (outcome.handled && outcome.payload) {
+        const payload = outcome.payload
+        const imageSearchPart = {
+          type: 'tool-call' as const,
+          state: payload.error ? ('error' as const) : ('result' as const),
+          toolCallId: `image_search_${Date.now().toString(36)}`,
+          toolName: 'image_search',
+          args: { query: payload.query, mode: payload.mode },
+          result: payload,
+        }
+        const finalMsg: Message = {
+          ...newAssistantMsg,
+          generating: false,
+          status: [],
+          model: await getModelDisplayName(settings, globalSettings, 'chat'),
+          contentParts: [imageSearchPart as any, { type: 'text', text: outcome.summaryText }],
+        }
+        await modifyMessage(sessionId, finalMsg, true)
+        return
+      }
+    }
     return generate(sessionId, newAssistantMsg, { operationType: 'send_message' })
   }
 }

@@ -30,6 +30,7 @@ import type {
   StreamTextResult,
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
+import { coreMessagesHaveImage, hasUnsupportedImageWarning, looksLikeImageUnsupportedError } from '../utils/chat-image'
 import { ApiError, ChatboxAIAPIError } from './errors'
 import type { CallChatCompletionOptions, ModelInterface } from './types'
 
@@ -204,13 +205,10 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
         throw e
       }
       // 如果当前模型不支持图片输入，抛出对应的错误
-      if (
-        e instanceof ApiError &&
-        e.message.includes('Invalid content type. image_url is only supported by certain models.')
-      ) {
+      if (e instanceof ApiError && looksLikeImageUnsupportedError(e.message)) {
         // 根据当前 IP，判断是否在错误中推荐 Chatbox AI 4
-        const remoteConfig = this.dependencies.getRemoteConfig()
-        if (remoteConfig.setting_chatboxai_first) {
+        const remoteConfig = this.dependencies.getRemoteConfig?.()
+        if (remoteConfig?.setting_chatboxai_first) {
           throw ChatboxAIAPIError.fromCodeName('model_not_support_image', 'model_not_support_image')
         } else {
           throw ChatboxAIAPIError.fromCodeName('model_not_support_image', 'model_not_support_image_2')
@@ -700,10 +698,22 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     const contentParts: MessageContentParts = []
     let currentTextPart: MessageTextPart | undefined
     let currentReasoningPart: MessageReasoningPart | undefined
+    // 本次请求是否带了用户图片（用于通用「供应商静默丢图」检测）
+    const hasInputImages = coreMessagesHaveImage(coreMessages)
 
     try {
       for await (const chunk of result.fullStream) {
         // console.debug('stream chunk', chunk)
+
+        // 通用兜底（覆盖所有 AI SDK 供应商）：适配器在 warnings 里声明「user 消息的 image part 被丢弃」时，
+        // 立刻中断并抛出友好错误（不再让模型瞎答「没收到图片」）；上层可据此自动 OCR 重试
+        if (chunk.type === 'start-step' && hasInputImages && hasUnsupportedImageWarning(chunk.warnings)) {
+          const detail = (chunk.warnings as Array<{ type?: string; feature?: string }>).find(
+            (warning) => warning?.type === 'unsupported' && /image/i.test(String(warning?.feature || ''))
+          )
+          console.warn(`[ai-sdk] ${this.name} 未接收用户图片，已中断请求:`, detail?.feature || detail)
+          throw ChatboxAIAPIError.fromCodeName('model_not_support_image', 'model_not_support_image_2')
+        }
 
         // Handle error chunks
         if (chunk.type === 'error') {

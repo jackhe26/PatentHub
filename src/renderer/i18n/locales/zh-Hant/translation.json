@@ -759,6 +759,7 @@
   "Skip guide": "跳過指南",
   "Smartest AI-Powered Services for Rapid Access": "最智能的 AI 服務，快速訪問",
   "Some files failed to parse. Please remove them and try again.": "部分檔案解析失敗，請移除後重試。",
+  "Some links could not be parsed and will be ignored. They will be sent as plain URLs.": "部分連結無法自動讀取（例如需要人機驗證），已忽略連結附件，將按一般 URL 傳送。",
   "Sorry, the current model {{model}} API itself does not support image understanding. If you need to send images, please switch to another model or use the recommended <OpenMorePlanButton>Chatbox AI Models</OpenMorePlanButton>.": "抱歉，當前模型 {{model}} API 本身不支持圖片理解。如果您需要發送圖片，請切換到其他模型或使用推薦的 <OpenMorePlanButton>Chatbox AI Models</OpenMorePlanButton>。",
   "Sorry, the current model {{model}} API itself does not support image understanding. If you need to send images, please switch to another model.": "抱歉，當前模型 {{model}} API 本身不支持圖片理解。如果您需要發送圖片，請切換到其他模型。",
   "Spam or advertising": "垃圾廣告",
