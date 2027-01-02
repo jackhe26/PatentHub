@@ -50,7 +50,7 @@ jobs:
         run: pnpm exec electron-builder build --publish never --mac --${{ matrix.arch }}
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: |
@@ -87,7 +87,7 @@ jobs:
         run: pnpm exec electron-builder build --publish never --linux
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
@@ -124,7 +124,7 @@ jobs:
         run: pnpm exec electron-builder build --publish never --win
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
